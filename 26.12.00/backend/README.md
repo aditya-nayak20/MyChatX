@@ -207,3 +207,9 @@ The Chats UI polls every five seconds while the tab is visible, uses `after_id` 
 - `POST backend/api/chat-unread.php`: JSON `conversation_id`, `action` (`unread` or `read`) and `csrf_token`. Active membership required. `unread` sets a per-user manual marker without rolling back read receipts. `read` removes the marker and advances the read cursor to the latest message.
 - `GET backend/api/conversations.php` now returns `is_marked_unread`. The Unread filter includes manually marked chats; the list displays a dot when no actual unread messages exist, plus a Mark Read/Unread control.
 - **Limitations:** opening a chat does not yet clear the manual unread marker automatically; use Mark as Read. The feature is not equivalent to undoing already-sent read receipts. No live PHP/MySQL/browser tests were run.
+
+## Phase 36: Per-chat theme and wallpaper
+- Back up the database and apply `database/migrations/018_chat_appearance.sql` after migration 017.
+- `GET backend/api/chat-appearance.php?conversation_id=N` reads the signed-in user's chat appearance (defaults: blue/dots). `POST backend/api/chat-appearance.php` accepts JSON `conversation_id`, `theme` (blue/green/purple/slate), `wallpaper` (dots/plain/grid/warm), and `csrf_token`. Active conversation membership is checked.
+- In Chats, open the details sidebar and select **🎨 Theme & wallpaper**. A native dialog lets the user select and save preferences. CSS scopes the outgoing bubble color and chat wallpaper to the current conversation; switching chats loads its saved preferences.
+- **Limitations:** predefined colors/patterns only; no image uploads, custom wallpapers, dark mode or cross-device live update. Live PHP/MySQL and browser integration tests have not been run.
