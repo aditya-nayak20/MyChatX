@@ -28,6 +28,16 @@
   });div.append(edit);
  }
  const star=document.createElement("button");star.type="button";star.textContent="☆";star.title="Star message";star.setAttribute("aria-label","Star message");star.addEventListener("click",async()=>{try{await request("message-actions.php",{method:"POST",body:JSON.stringify({action:"star",message_id:Number(m.id),csrf_token:state.csrf})});star.textContent="★";status("Message starred")}catch(e){status(e.message)}});div.append(star);
+ const forward=document.createElement("button");forward.type="button";forward.textContent="➦";forward.title="Forward message";forward.setAttribute("aria-label","Forward message");forward.addEventListener("click",async()=>{
+  const choices=state.conversations.filter(c=>c.id!==state.selected);
+  if(!choices.length){status("No other conversation available");return}
+  const answer=window.prompt("Forward to conversation ID:\n"+choices.slice(0,20).map(c=>c.id+" — "+c.title).join("\n"));
+  if(answer===null)return;
+  const target=Number(answer.trim());if(!Number.isSafeInteger(target)||!choices.some(c=>c.id===target)){status("Select a valid conversation ID");return}
+  if(!window.crypto||typeof crypto.randomUUID!=="function"){status("HTTPS or localhost required");return}
+  const key=crypto.randomUUID();
+  try{await request("forward-message.php",{method:"POST",body:JSON.stringify({message_id:Number(m.id),target_conversation_id:target,client_message_id:key,csrf_token:state.csrf})});status("Message forwarded");await loadConversations()}catch(e){status("Forward failed: "+e.message)}
+ });div.append(forward);
  const remove=document.createElement("button");remove.type="button";remove.textContent="🗑";remove.title="Delete message";remove.setAttribute("aria-label","Delete message");remove.addEventListener("click",async()=>{const everyone=Number(m.sender_id)===state.user&&window.confirm("OK: Delete for everyone (within 60 minutes). Cancel: Delete for me.");const scope=everyone?"everyone":"me";if(!window.confirm("Confirm delete "+scope+"?"))return;try{await request("delete-message.php",{method:"POST",body:JSON.stringify({message_id:Number(m.id),scope,csrf_token:state.csrf})});if(scope==="me"){div.remove();state.rendered.delete(String(m.id))}else{m.deleted_for_everyone_at=new Date().toISOString();div.replaceChildren();div.textContent="This message was deleted"}status("Message deleted")}catch(e){status(e.message)}});div.append(remove);
  }
  const t=document.createElement("time");t.textContent=(m.created_at||"")+(m.edited_at?" · edited":"");div.append(t);if(Number(m.sender_id)===state.user){const receipt=document.createElement("small");receipt.dataset.sentId=String(m.id);receipt.textContent=receiptLabel(Number(m.id));receipt.style.marginLeft="8px";div.append(receipt)}return div}
