@@ -9,8 +9,14 @@ This version is a copy of 20.12.14 with targeted frontend fixes. 20.12.14 remain
 - Chats mobile bottom navigation no longer hides Communities, Channels, and Settings; it can scroll horizontally on narrow screens.
 - OTP input/paste digit sanitization uses the correct non-digit regular expression; paste focus stays on the last populated digit.
 
+## Settings page follow-up fixes
+- Security & Sessions and Blocked Users are now linked from Settings security panel.
+- Linked Devices action opens the existing linked-devices demo instead of an inert toast.
+- Mobile Settings navigation supports horizontal scrolling and 44px minimum targets.
+- Settings category buttons now expose their active state with aria-pressed.
+
 ## Remaining work
-- The other 30 pages have not received a full visual/browser audit and should not be considered bug-free.
+- Most pages still need full visual/browser audits and should not be considered bug-free.
 - Cross-page shared layout/design tokens and global navigation need further consolidation.
 - Browser-based responsive, keyboard, and accessibility testing has not been run.
 - OTP remains a frontend demo: no email verification service has been connected.
