@@ -172,3 +172,8 @@ The Chats UI polls every five seconds while the tab is visible, uses `after_id` 
 - The chat message reaction button now opens a compact six-emoji picker inside the selected message bubble instead of a browser prompt. Includes a Remove action, keyboard focus on the first option, Escape dismissal and outside-click dismissal.
 - Reaction persistence still uses the Phase 28 `message-reactions.php` API and requires migration `012_message_reactions.sql`.
 - **Limitations:** this is a functional UI iteration, not a full WhatsApp-style floating/positioned context menu. Reactions still refresh through API polling, and browser/PHP/MySQL integration tests have not been run.
+
+## Phase 30: Grouped message actions menu
+- Message bubbles now group existing Reply, React, Edit (sender only), Star, Copy Link, Forward and Delete controls under an accessible `⋯` toggle. The menu starts closed and opening another message's menu closes the previous one.
+- Existing API permissions and action limitations remain unchanged. This is a client-side organization improvement, not new server authorization.
+- **Limitations:** the menu is inline rather than a positioned popover; keyboard focus management and mobile long-press behavior remain future work. Live browser tests have not been run.
