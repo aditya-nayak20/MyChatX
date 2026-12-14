@@ -6,7 +6,7 @@
   const fields={name:"full-name",username:"username",bio:"bio",email:"email",phone:"phone",presence:"presence",visibility:"visibility",showOnline:"show-online",readReceipts:"read-receipts"};
   const safeText=(v,n)=>String(v??"").slice(0,n);
   let state={...defaults};
-  try{const saved=JSON.parse(localStorage.getItem(storageKey)||"null");if(saved&&typeof saved==="object"&&!Array.isArray(saved)){state={...defaults,...saved}}}catch(_error){}
+  try{const saved=JSON.parse(localStorage.getItem(storageKey)||"null");if(saved&&typeof saved==="object"&&!Array.isArray(saved)){state={...defaults,...Object.fromEntries(Object.keys(defaults).filter(k=>typeof saved[k]===typeof defaults[k]).map(k=>[k,saved[k]]))}}}catch(_error){}
   function initials(name){return safeText(name,60).trim().split(/\s+/).slice(0,2).map(s=>s.charAt(0).toUpperCase()).join("")||"MC"}
   function fill(){
     for(const [key,id] of Object.entries(fields)){const el=$(id);if(el.type==="checkbox")el.checked=Boolean(state[key]);else el.value=state[key]??""}
@@ -21,7 +21,7 @@
     document.querySelector(".status").lastChild.textContent=" "+safeText(state.presence,20);
     const dot=document.querySelector(".status-dot");
     dot.style.background=state.presence==="Available"?"#1bbd80":state.presence==="Busy"?"#f28c4b":"#9aa5bd";
-    try{const data=localStorage.getItem(storageKey+"-avatar");if(data&&data.startsWith("data:image/")){$("avatar").style.backgroundImage="url("+JSON.stringify(data)+")";$("avatar").textContent=""}}catch(_error){}
+    try{const data=localStorage.getItem(storageKey+"-avatar");if(data&&/^data:image\/(?:png|jpeg|webp);base64,/.test(data)){$("avatar").style.backgroundImage="url("+JSON.stringify(data)+")";$("avatar").textContent=""}else{$("avatar").style.backgroundImage=""}}catch(_error){}
   }
   function feedback(message,isError=false){$("feedback").textContent=message;$("feedback").classList.toggle("error",isError)}
   $("bio").addEventListener("input",()=>$("bio-count").textContent=$("bio").value.length+" / 180 characters");
@@ -45,6 +45,6 @@
     reader.onload=()=>{try{const data=String(reader.result);localStorage.setItem(storageKey+"-avatar",data);render();feedback("Profile picture saved on this device.")}catch(_error){feedback("Image could not be saved locally.",true)}};
     reader.readAsDataURL(file);
   });
-  document.querySelectorAll("[data-unavailable]").forEach(a=>a.addEventListener("click",e=>{e.preventDefault();feedback(a.dataset.unavailable+" page is not built yet.",true)}));
+  
   fill();
 })();
