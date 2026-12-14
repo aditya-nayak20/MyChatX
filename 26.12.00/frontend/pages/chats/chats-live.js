@@ -60,7 +60,7 @@
     const signature=JSON.stringify([fresh.body,fresh.edited_at,fresh.deleted_for_everyone_at,Number(fresh.is_starred)]);
     if(old!==signature){const replacement=bubble(fresh);replacement.dataset.syncSignature=signature;node.replaceWith(replacement)}
    }
-   hydrateVoiceBubbles(conversationId);
+   hydrateVoiceBubbles(conversationId);hydrateVideoBubbles(conversationId);
   }catch(_error){/* Polling fallback: retain rendered messages if sync unavailable. */}
  }
  async function loadMessages(mode="new"){
@@ -78,7 +78,7 @@
    else {messages.append(fragment);if(mode==="initial"){state.hasOlder=d.has_more;messages.scrollTop=messages.scrollHeight}else if(atBottom&&inserted)messages.scrollTop=messages.scrollHeight}
    if(mode==="initial"&&!d.messages.length){const p=document.createElement("p");p.className="empty-chat";p.textContent="No messages yet. Send the first message.";messages.append(p)}
    if(inserted){const empty=messages.querySelector(".empty-chat");if(empty)empty.remove()}
-   if(d.messages.length&&document.visibilityState==="visible"){const last=Number(d.messages[d.messages.length-1].id);acknowledgeDelivery(id,last);if(mode!=="older"&&app.classList.contains("chat-open"))markRead(id,last)}if(mode==="initial"||inserted){refreshReceipts();hydrateVoiceBubbles(id)}
+   if(d.messages.length&&document.visibilityState==="visible"){const last=Number(d.messages[d.messages.length-1].id);acknowledgeDelivery(id,last);if(mode!=="older"&&app.classList.contains("chat-open"))markRead(id,last)}if(mode==="initial"||inserted){refreshReceipts();hydrateVoiceBubbles(id);hydrateVideoBubbles(id)}
   }catch(e){status(e.message)}finally{state.loading=false}
  }
  messages.addEventListener("scroll",()=>{if(messages.scrollTop<60&&state.hasOlder&&!state.loading)loadMessages("older")});
@@ -209,7 +209,7 @@
     const row=document.createElement("p"),link=document.createElement("a");
     link.textContent=item.original_name+" ("+Math.ceil(Number(item.byte_size)/1024)+" KB)";
     link.href=base+"download-attachment.php?attachment_id="+encodeURIComponent(item.attachment_id);
-    row.append(link);if(["audio/webm","video/webm","audio/ogg","application/ogg","audio/mp4","audio/x-m4a"].includes(item.mime_type)){const play=document.createElement("button");play.type="button";play.textContent="Play voice";play.addEventListener("click",async()=>{play.disabled=true;try{const response=await fetch(link.href,{credentials:"same-origin"});if(!response.ok)throw Error("Audio unavailable");const blob=await response.blob();const url=URL.createObjectURL(blob);const audio=document.createElement("audio");audio.controls=true;audio.src=url;audio.onended=()=>{URL.revokeObjectURL(url)};row.append(audio);play.remove()}catch(e){play.disabled=false;status(e.message)}});row.append(play)}if(["image/jpeg","image/png","image/webp"].includes(item.mime_type))renderImagePreview(item,row);panel.append(row);
+    row.append(link);if(["audio/webm","audio/ogg","application/ogg","audio/mp4","audio/x-m4a"].includes(item.mime_type)||(item.mime_type==="video/webm"&&item.original_name.startsWith("voice-"))){const play=document.createElement("button");play.type="button";play.textContent="Play voice";play.addEventListener("click",async()=>{play.disabled=true;try{const response=await fetch(link.href,{credentials:"same-origin"});if(!response.ok)throw Error("Audio unavailable");const blob=await response.blob();const url=URL.createObjectURL(blob);const audio=document.createElement("audio");audio.controls=true;audio.src=url;audio.onended=()=>{URL.revokeObjectURL(url)};row.append(audio);play.remove()}catch(e){play.disabled=false;status(e.message)}});row.append(play)}if(["image/jpeg","image/png","image/webp"].includes(item.mime_type))renderImagePreview(item,row);panel.append(row);
    }
    messages.parentNode.insertBefore(panel,messages);
   }catch(e){status("Unable to load files: "+e.message)}
@@ -239,7 +239,7 @@
  function chooseAttachment(){
   if(!state.selected){status("Select a conversation first");return}
   const picker=document.createElement("input");picker.type="file";
-  picker.accept="image/jpeg,image/png,image/webp,application/pdf,text/plain";
+  picker.accept="image/jpeg,image/png,image/webp,application/pdf,text/plain,video/mp4,video/webm";
   picker.addEventListener("change",async()=>{
    const file=picker.files&&picker.files[0];if(!file)return;
    if(file.size<1||file.size>10485760){status("File must be between 1 byte and 10 MB");return}
@@ -290,14 +290,14 @@
    voiceTimeout=setTimeout(()=>{if(voiceRecorder&&voiceRecorder.state==="recording")voiceRecorder.stop()},60000);
   }catch(e){stopVoiceTracks();button.disabled=false;status("Microphone unavailable: "+e.message)}
  }
- const voiceMimeTypes=new Set(["audio/webm","video/webm","audio/ogg","application/ogg","audio/mp4","audio/x-m4a"]);
+ const voiceMimeTypes=new Set(["audio/webm","audio/ogg","application/ogg","audio/mp4","audio/x-m4a"]);
  async function hydrateVoiceBubbles(conversationId){
   if(!conversationId||conversationId!==state.selected)return;
   try{
    const data=await request("list-attachments.php?conversation_id="+encodeURIComponent(conversationId));
    if(conversationId!==state.selected)return;
    for(const item of data.attachments){
-    if(!voiceMimeTypes.has(item.mime_type))continue;
+    if(!voiceMimeTypes.has(item.mime_type)&&!(item.mime_type==="video/webm"&&item.original_name.startsWith("voice-")))continue;
     const node=messages.querySelector('[data-message-id="'+Number(item.message_id)+'"]');
     if(!node||node.querySelector(".voice-inline-player")||node.textContent.includes("This message was deleted"))continue;
     const wrapper=document.createElement("div");wrapper.className="voice-inline-player";
@@ -310,7 +310,7 @@
       const response=await fetch(base+"download-attachment.php?attachment_id="+encodeURIComponent(item.attachment_id),{credentials:"same-origin"});
       if(!response.ok)throw Error("Audio download failed");
       const blob=await response.blob();
-      if(!voiceMimeTypes.has(blob.type)||blob.size>5242880)throw Error("Unsupported voice file");
+      if(!(voiceMimeTypes.has(blob.type)||blob.type==="video/webm")||blob.size>5242880)throw Error("Unsupported voice file");
       const url=URL.createObjectURL(blob),audio=document.createElement("audio");audio.controls=true;audio.preload="metadata";audio.src=url;audio.style.maxWidth="100%";
       const cleanup=()=>URL.revokeObjectURL(url);audio.addEventListener("error",cleanup,{once:true});
       wrapper.replaceChildren(audio);audio.play().catch(()=>{});audio.addEventListener("ended",()=>{audio.pause()},{once:true});
@@ -323,9 +323,37 @@
    }
   }catch(_e){/* Voice player is optional; text messages continue to work. */}
  }
+ async function hydrateVideoBubbles(conversationId){
+  if(!conversationId||conversationId!==state.selected)return;
+  try{
+   const data=await request("list-attachments.php?conversation_id="+encodeURIComponent(conversationId));
+   if(conversationId!==state.selected)return;
+   for(const item of data.attachments){
+    if(!["video/mp4","video/webm"].includes(item.mime_type)||(item.mime_type==="video/webm"&&item.original_name.startsWith("voice-")))continue;
+    const node=messages.querySelector('[data-message-id="'+Number(item.message_id)+'"]');
+    if(!node||node.querySelector(".video-inline-player")||node.textContent.includes("This message was deleted"))continue;
+    const wrapper=document.createElement("div");wrapper.className="video-inline-player";wrapper.style.cssText="margin:8px 0";
+    const button=document.createElement("button");button.type="button";button.textContent="▶ Load video";wrapper.append(button);
+    button.addEventListener("click",async()=>{
+     button.disabled=true;
+     try{
+      const response=await fetch(base+"download-attachment.php?attachment_id="+encodeURIComponent(item.attachment_id),{credentials:"same-origin"});
+      if(!response.ok)throw Error("Video unavailable");
+      const blob=await response.blob();
+      if(!["video/mp4","video/webm"].includes(blob.type)||blob.size>10485760)throw Error("Invalid video");
+      const url=URL.createObjectURL(blob),video=document.createElement("video");video.controls=true;video.preload="metadata";video.playsInline=true;video.src=url;video.style.cssText="max-width:100%;max-height:300px;border-radius:10px";
+      wrapper.replaceChildren(video);
+      const observer=new MutationObserver(()=>{if(!video.isConnected){URL.revokeObjectURL(url);observer.disconnect()}});
+      observer.observe(messages,{childList:true,subtree:true});
+     }catch(e){button.disabled=false;status(e.message)}
+    });
+    node.insertBefore(wrapper,node.querySelector("time"));
+   }
+  }catch(_e){/* Other message features remain available. */}
+ }
  function wire(){form.addEventListener("submit",send);$("search").addEventListener("input",drawList);document.querySelectorAll(".filter").forEach(b=>b.addEventListener("click",()=>{state.filter=b.dataset.filter;document.querySelectorAll(".filter").forEach(x=>{x.classList.toggle("selected",x===b);x.setAttribute("aria-pressed",String(x===b))});if(state.filter==="favorites")status("Favorites filter is not yet implemented");drawList()}));
  $("back").addEventListener("click",()=>app.classList.remove("chat-open"));$("compose").addEventListener("click",()=>location.href="../new-chat/index.html");$("floating-compose").addEventListener("click",()=>location.href="../new-chat/index.html");$("ai").addEventListener("click",()=>location.href="../ai-assistant/index.html");$("mobile-search").addEventListener("click",()=>$("search").focus());$("details-toggle").addEventListener("click",()=>$("details").classList.toggle("hidden"));$("close-details").addEventListener("click",()=>$("details").classList.add("hidden"));$("emoji").addEventListener("click",()=>{input.value+="😊";input.focus()});$("attach").addEventListener("click",chooseAttachment);const voiceButton=document.createElement("button");voiceButton.type="button";voiceButton.id="voice-record";voiceButton.textContent="🎙";voiceButton.title="Record voice note (up to 60 seconds)";voiceButton.setAttribute("aria-label","Record or stop voice note");form.insertBefore(voiceButton,form.querySelector('[type="submit"]'));voiceButton.addEventListener("click",recordVoice);$("locked").addEventListener("click",()=>status("Chat lock not implemented"));$("clear-chat").addEventListener("click",()=>status("Server-side deletion not implemented"));$("chat-search").addEventListener("click",searchInChat);const mediaLink=document.querySelector(".detail-row[href=\"../media/index.html\"]");if(mediaLink)mediaLink.addEventListener("click",e=>{e.preventDefault();showSharedFiles()});for(const id of ["audio-call","video-call","camera"])$(id).addEventListener("click",()=>status("Calls and camera are not implemented"));document.querySelectorAll("[data-later],[data-attachment]").forEach(b=>b.addEventListener("click",()=>status("This feature is not implemented")));document.addEventListener("keydown",e=>{if(e.key==="Escape")app.classList.remove("chat-open")});}
- wire();const disclaimer=document.querySelector(".disclaimer");if(disclaimer)disclaimer.textContent="Server-backed text and limited file sharing. No E2E encryption, calling or video upload. Voice notes require microphone permission.";
+ wire();const disclaimer=document.querySelector(".disclaimer");if(disclaimer)disclaimer.textContent="Server-backed text and limited file sharing. No E2E encryption or calling. Video limited to 10 MB; voice notes require microphone permission.";
  try{const me=await request("auth.php?action=me");state.user=Number(me.user.id);const csrf=await request("auth.php?action=csrf");state.csrf=csrf.csrf_token;await loadConversations();await updateActivity();const requested=Number(new URLSearchParams(location.search).get("conversation_id"));if(requested){const c=state.conversations.find(c=>c.id===requested);if(c){setConversation(c);const messageId=Number(new URLSearchParams(location.search).get("message_id"));if(Number.isSafeInteger(messageId)&&messageId>0){const wait=async()=>{while(state.loading)await new Promise(resolve=>setTimeout(resolve,100));if(state.selected===requested)await jumpToMessage(requested,messageId)};wait()}}}startRealtime();state.poll=setInterval(async()=>{if(document.hidden||state.syncing)return;state.syncing=true;try{await loadConversations();if(state.selected){await loadMessages("new");await syncVisibleMessages();await refreshReceipts()}await updateActivity()}catch(e){status(e.message)}finally{state.syncing=false}},5000)}
  catch(e){list.replaceChildren();const p=document.createElement("p");p.textContent="Sign in to access server conversations. "+e.message;list.append(p);form.querySelector('[type="submit"]').disabled=true;status("Please sign in first");const a=document.createElement("a");a.href="../signin/index.html";a.textContent="Sign in";list.append(a)}
 })();
