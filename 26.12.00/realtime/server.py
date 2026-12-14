@@ -39,10 +39,22 @@ def snapshot(uid: int):
             cursor.execute("SELECT 1 FROM users WHERE id=%s AND status='active'", (uid,))
             if cursor.fetchone() is None:
                 return None
-            cursor.execute("""SELECT cm.conversation_id,COALESCE(MAX(m.id),0) AS last_id,COALESCE(MAX(UNIX_TIMESTAMP(m.edited_at)),0) AS edited_at,COALESCE(MAX(UNIX_TIMESTAMP(m.deleted_for_everyone_at)),0) AS deleted_at
-                FROM conversation_members cm LEFT JOIN messages m ON m.conversation_id=cm.conversation_id
-                WHERE cm.user_id=%s GROUP BY cm.conversation_id ORDER BY cm.conversation_id DESC LIMIT 100""", (uid,))
-            return {int(cid): (int(mid), int(edited), int(deleted)) for cid, mid, edited, deleted in cursor.fetchall()}
+            # One snapshot per user. Message mutations, personal hides and stars all
+            # change the fingerprint. This remains DB polling, not push.
+            cursor.execute("""SELECT cm.conversation_id,
+                COALESCE(MAX(m.id),0) AS last_id,
+                COALESCE(MAX(UNIX_TIMESTAMP(m.edited_at)*1000000),0) AS edit_us,
+                COALESCE(MAX(UNIX_TIMESTAMP(m.deleted_for_everyone_at)*1000000),0) AS delete_us,
+                COUNT(h.message_id) AS hidden_count,
+                COUNT(ms.message_id) AS starred_count,
+                COALESCE(SUM(CASE WHEN ms.message_id IS NOT NULL THEN m.id ELSE 0 END),0) AS starred_ids
+                FROM conversation_members cm
+                LEFT JOIN messages m ON m.conversation_id=cm.conversation_id
+                LEFT JOIN message_hidden_for_users h ON h.message_id=m.id AND h.user_id=%s
+                LEFT JOIN message_stars ms ON ms.message_id=m.id AND ms.user_id=%s
+                WHERE cm.user_id=%s
+                GROUP BY cm.conversation_id ORDER BY cm.conversation_id DESC LIMIT 100""", (uid, uid, uid))
+            return {int(row[0]): tuple(int(value) for value in row[1:]) for row in cursor.fetchall()}
     finally:
         conn.close()
 
