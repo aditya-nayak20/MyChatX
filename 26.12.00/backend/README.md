@@ -4,7 +4,7 @@
 
 ## Setup
 1. Create database `mychatx` in MySQL.
-2. Run `database/migrations/001_auth_users.sql` then `database/migrations/002_messaging.sql`, then `database/migrations/003_email_verification.sql`, then `database/migrations/004_presence_typing.sql`, then `database/migrations/005_read_receipts.sql`, then `database/migrations/006_delivery_receipts.sql`.
+2. Run `database/migrations/001_auth_users.sql` then `database/migrations/002_messaging.sql`, then `database/migrations/003_email_verification.sql`, then `database/migrations/004_presence_typing.sql`, then `database/migrations/005_read_receipts.sql`, then `database/migrations/006_delivery_receipts.sql`, then `database/migrations/007_message_idempotency.sql`.
 3. Configure environment variables `MYCHATX_DB_HOST`, `MYCHATX_DB_PORT`, `MYCHATX_DB_NAME`, `MYCHATX_DB_USER`, `MYCHATX_DB_PASSWORD` in Apache/PHP; do not commit credentials.
 4. Serve the repository from Apache on localhost or HTTPS. Never use `file://`.
 5. Set `MYCHATX_MAIL_FROM` to a valid sender address and `MYCHATX_OTP_PEPPER` to a securely generated random secret (at least 32 characters). Configure a working mail transport for PHP `mail()` (Windows XAMPP does not normally send mail without SMTP configuration). Keep the pepper secret and stable; rotating it invalidates outstanding codes.\n6. Registration creates **pending** accounts and attempts email delivery. Verify before login. No automatic sign-in occurs.
@@ -58,3 +58,9 @@ The Chats UI polls every five seconds while the tab is visible, uses `after_id` 
 - Chat client now reconnects with capped exponential backoff, closes its WebSocket while the document is hidden, and reconnects when visible again. HTTP polling remains enabled as fallback. WebSocket server is still a database-polling invalidation prototype, not Redis pub/sub.
 - Migration 002 corrected: the original SQL repeated PRIMARY KEY(id) in conversations/messages and would fail on a fresh MySQL install. If migration 002 was already applied successfully using a manually corrected copy, do not re-run it.
 - The chat JS source had an accidental literal backslash-n outside a string; corrected in this phase. No runtime/browser tests were performed.
+
+## Phase 9: Idempotent message submission
+- Run migration `007_message_idempotency.sql` **once** after 006, after a database backup. It adds a nullable UUIDv4 client key and a unique constraint on (conversation_id, sender_id, client_message_id).
+- `POST backend/api/messages.php?conversation_id=N` now requires JSON `client_message_id` (lowercase UUIDv4), `body`, and `csrf_token`. First successful submission returns HTTP 201 with `duplicate:false`. An identical retry returns HTTP 200 with the same `message_id` and `duplicate:true`. Reusing a key for different text returns HTTP 409.
+- Chats frontend reuses the same key for a manual retry of the same text in the same conversation following a request failure. No automatic background retry, persistent offline queue, or cross-device retry persistence exists. Changing text intentionally generates a new key. Browsers must support `crypto.randomUUID()` in a secure context (localhost or HTTPS).
+- **Compatibility:** Old clients that POST without `client_message_id` now receive HTTP 422 and must be updated. Existing rows retain NULL keys. MySQL migrations and live browser integration remain untested.
