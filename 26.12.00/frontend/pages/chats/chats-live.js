@@ -53,9 +53,26 @@
  input.addEventListener("input",()=>{if(!state.selected||!input.value.trim())return;const now=Date.now();if(now-state.lastTypingAt>3500){state.lastTypingAt=now;sendTyping(true)}});
  input.addEventListener("blur",()=>sendTyping(false));
  document.addEventListener("visibilitychange",()=>{if(document.hidden)sendTyping(false);else {updateActivity();if(state.selected&&state.newest){acknowledgeDelivery(state.selected,state.newest);markRead(state.selected,state.newest)}}});
+ async function startRealtime(){
+  const endpoint=window.MYCHATX_WS_URL;
+  if(typeof endpoint!=="string"||!/^wss:\/\//.test(endpoint)&&!(location.hostname==="localhost"&&/^ws:\/\/(localhost|127\.0\.0\.1)(:\d+)?\/ws$/.test(endpoint)))return;
+  let url;try{url=new URL(endpoint);if(url.pathname!=="/ws")return}catch(_){return}
+  async function connect(){
+   if(document.hidden)return;
+   try{
+    const d=await request("ws-ticket.php",{method:"POST",body:JSON.stringify({csrf_token:state.csrf})});
+    url.searchParams.set("ticket",d.ticket);
+    const ws=new WebSocket(url.toString());
+    ws.addEventListener("message",async e=>{let event;try{event=JSON.parse(e.data)}catch(_){return}if(event.type!=="conversations_changed")return;try{await loadConversations();if(state.selected&&event.conversation_ids.includes(state.selected))await loadMessages("new")}catch(_){}});
+    ws.addEventListener("close",()=>{if(!document.hidden)setTimeout(connect,10000)});
+    window.addEventListener("pagehide",()=>ws.close(),{once:true});
+   }catch(_){if(!document.hidden)setTimeout(connect,15000)}
+  }
+  connect();
+ }
  function wire(){form.addEventListener("submit",send);$("search").addEventListener("input",drawList);document.querySelectorAll(".filter").forEach(b=>b.addEventListener("click",()=>{state.filter=b.dataset.filter;document.querySelectorAll(".filter").forEach(x=>{x.classList.toggle("selected",x===b);x.setAttribute("aria-pressed",String(x===b))});if(state.filter==="favorites")status("Favorites filter is not yet implemented");drawList()}));
  $("back").addEventListener("click",()=>app.classList.remove("chat-open"));$("compose").addEventListener("click",()=>location.href="../new-chat/index.html");$("floating-compose").addEventListener("click",()=>location.href="../new-chat/index.html");$("ai").addEventListener("click",()=>location.href="../ai-assistant/index.html");$("mobile-search").addEventListener("click",()=>$("search").focus());$("details-toggle").addEventListener("click",()=>$("details").classList.toggle("hidden"));$("close-details").addEventListener("click",()=>$("details").classList.add("hidden"));$("emoji").addEventListener("click",()=>{input.value+="😊";input.focus()});$("attach").addEventListener("click",()=>status("Attachments are not supported yet"));$("locked").addEventListener("click",()=>status("Chat lock not implemented"));$("clear-chat").addEventListener("click",()=>status("Server-side deletion not implemented"));$("chat-search").addEventListener("click",()=>status("Server-side message search not implemented"));for(const id of ["audio-call","video-call","camera"])$(id).addEventListener("click",()=>status("Calls and camera are not implemented"));document.querySelectorAll("[data-later],[data-attachment]").forEach(b=>b.addEventListener("click",()=>status("This feature is not implemented")));document.addEventListener("keydown",e=>{if(e.key==="Escape")app.classList.remove("chat-open")});}
  wire();const disclaimer=document.querySelector(".disclaimer");if(disclaimer)disclaimer.textContent="Server-backed text messages only. No real-time push, E2E encryption, calling or attachments.";
- try{const me=await request("auth.php?action=me");state.user=Number(me.user.id);const csrf=await request("auth.php?action=csrf");state.csrf=csrf.csrf_token;await loadConversations();await updateActivity();const requested=Number(new URLSearchParams(location.search).get("conversation_id"));if(requested){const c=state.conversations.find(c=>c.id===requested);if(c)setConversation(c)}state.poll=setInterval(async()=>{if(document.hidden||state.syncing)return;state.syncing=true;try{await loadConversations();if(state.selected){await loadMessages("new");await refreshReceipts()}await updateActivity()}catch(e){status(e.message)}finally{state.syncing=false}},5000)}
+ try{const me=await request("auth.php?action=me");state.user=Number(me.user.id);const csrf=await request("auth.php?action=csrf");state.csrf=csrf.csrf_token;await loadConversations();await updateActivity();const requested=Number(new URLSearchParams(location.search).get("conversation_id"));if(requested){const c=state.conversations.find(c=>c.id===requested);if(c)setConversation(c)}startRealtime();state.poll=setInterval(async()=>{if(document.hidden||state.syncing)return;state.syncing=true;try{await loadConversations();if(state.selected){await loadMessages("new");await refreshReceipts()}await updateActivity()}catch(e){status(e.message)}finally{state.syncing=false}},5000)}
  catch(e){list.replaceChildren();const p=document.createElement("p");p.textContent="Sign in to access server conversations. "+e.message;list.append(p);form.querySelector('[type="submit"]').disabled=true;status("Please sign in first");const a=document.createElement("a");a.href="../signin/index.html";a.textContent="Sign in";list.append(a)}
 })();
