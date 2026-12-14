@@ -15,6 +15,13 @@ This version is a copy of 20.12.14 with targeted frontend fixes. 20.12.14 remain
 - Mobile Settings navigation supports horizontal scrolling and 44px minimum targets.
 - Settings category buttons now expose their active state with aria-pressed.
 
+## Profile and Contacts follow-up fixes
+- Profile sidebar no longer prevents navigation to already-existing Calls, Groups, Channels and Settings pages.
+- Profile mobile navigation retains all links with horizontal scrolling, and action targets are enlarged.
+- Profile avatar preview clears correctly when no saved avatar exists; saved profile state uses type-checked fields.
+- Contacts mobile navigation and filters scroll on narrow screens, with improved touch targets.
+- Contacts form now invokes native HTML validation, including email validity, before saving browser-local data.
+
 ## Remaining work
 - Most pages still need full visual/browser audits and should not be considered bug-free.
 - Cross-page shared layout/design tokens and global navigation need further consolidation.
