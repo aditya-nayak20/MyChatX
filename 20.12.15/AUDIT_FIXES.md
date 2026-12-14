@@ -60,6 +60,14 @@ This version is a copy of 20.12.14 with targeted frontend fixes. 20.12.14 remain
 - Linked Devices layout handles narrow screens, wrapping device rows and larger touch targets.
 - Real passkey authentication and device pairing/session revocation remain backend work; browser testing is still pending.
 
+## Security Sessions and Blocked Users follow-up fixes
+- Security Sessions metric now explicitly counts enabled demo toggles rather than claiming to be a real security score.
+- Add Session, Revoke All and Reset Preferences controls disable when no action is available; individual revoke buttons have descriptive accessible labels.
+- Blocked Users page explicitly identifies browser-only fictional contacts, and selected contact buttons expose aria-pressed state.
+- Block Selected Contact now remains disabled until an available contact is chosen, including after dropdown changes.
+- Both pages receive mobile navigation, responsive header/metric layouts and larger touch targets.
+- No actual server-side security enforcement, blocking or session revocation was implemented; browser testing remains pending.
+
 ## Remaining work
 - Most pages still need full visual/browser audits and should not be considered bug-free.
 - Cross-page shared layout/design tokens and global navigation need further consolidation.
