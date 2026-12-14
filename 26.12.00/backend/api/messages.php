@@ -13,11 +13,11 @@ try{
   $after=$afterRaw===null?null:filter_var($afterRaw,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);
   if($before===false||$after===false)api_reply(422,['ok'=>false,'message'=>'Invalid message cursor']);
   if($after!==null){
-   $s=$db->prepare('SELECT m.id,m.sender_id,m.body,m.created_at,m.reply_to_message_id,m.edited_at,m.deleted_for_everyone_at,EXISTS(SELECT 1 FROM message_stars ms WHERE ms.message_id=m.id AND ms.user_id=?) AS is_starred FROM messages m LEFT JOIN message_hidden_for_users h ON h.message_id=m.id AND h.user_id=? WHERE h.message_id IS NULL AND m.conversation_id=? AND m.id>? ORDER BY m.id ASC LIMIT 51');
+   $s=$db->prepare('SELECT m.id,m.sender_id,m.body,m.created_at,m.expires_at,m.reply_to_message_id,m.edited_at,m.deleted_for_everyone_at,EXISTS(SELECT 1 FROM message_stars ms WHERE ms.message_id=m.id AND ms.user_id=?) AS is_starred FROM messages m LEFT JOIN message_hidden_for_users h ON h.message_id=m.id AND h.user_id=? WHERE h.message_id IS NULL AND (m.expires_at IS NULL OR m.expires_at>UTC_TIMESTAMP()) AND m.conversation_id=? AND m.id>? ORDER BY m.id ASC LIMIT 51');
    $s->execute([$user,$user,$id,$after]);$rows=$s->fetchAll();$more=count($rows)>50;$rows=array_slice($rows,0,50);
    api_reply(200,['ok'=>true,'messages'=>$rows,'has_more'=>$more,'direction'=>'after']);
   }
-  $s=$db->prepare('SELECT m.id,m.sender_id,m.body,m.created_at,m.reply_to_message_id,m.edited_at,m.deleted_for_everyone_at,EXISTS(SELECT 1 FROM message_stars ms WHERE ms.message_id=m.id AND ms.user_id=?) AS is_starred FROM messages m LEFT JOIN message_hidden_for_users h ON h.message_id=m.id AND h.user_id=? WHERE h.message_id IS NULL AND m.conversation_id=? AND m.id<? ORDER BY m.id DESC LIMIT 51');
+  $s=$db->prepare('SELECT m.id,m.sender_id,m.body,m.created_at,m.expires_at,m.reply_to_message_id,m.edited_at,m.deleted_for_everyone_at,EXISTS(SELECT 1 FROM message_stars ms WHERE ms.message_id=m.id AND ms.user_id=?) AS is_starred FROM messages m LEFT JOIN message_hidden_for_users h ON h.message_id=m.id AND h.user_id=? WHERE h.message_id IS NULL AND (m.expires_at IS NULL OR m.expires_at>UTC_TIMESTAMP()) AND m.conversation_id=? AND m.id<? ORDER BY m.id DESC LIMIT 51');
   $s->execute([$user,$user,$id,$before?:PHP_INT_MAX]);$rows=$s->fetchAll();$more=count($rows)>50;$rows=array_reverse(array_slice($rows,0,50));
   api_reply(200,['ok'=>true,'messages'=>$rows,'has_more'=>$more,'direction'=>'before']);
  }
@@ -30,12 +30,12 @@ try{
  if(array_key_exists('reply_to_message_id',$d)&&$d['reply_to_message_id']!==null){
   $reply=filter_var($d['reply_to_message_id'],FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);
   if(!$reply)api_reply(422,['ok'=>false,'message'=>'Invalid reply target']);
-  $check=$db->prepare('SELECT 1 FROM messages WHERE id=? AND conversation_id=? AND deleted_for_everyone_at IS NULL');$check->execute([$reply,$id]);
+  $check=$db->prepare('SELECT 1 FROM messages WHERE id=? AND conversation_id=? AND deleted_for_everyone_at IS NULL AND (expires_at IS NULL OR expires_at>UTC_TIMESTAMP())');$check->execute([$reply,$id]);
   if(!$check->fetchColumn())api_reply(422,['ok'=>false,'message'=>'Reply target must be in the same conversation']);
  }
  try{
-  $s=$db->prepare('INSERT INTO messages(conversation_id,sender_id,body,client_message_id,reply_to_message_id) VALUES(?,?,?,?,?)');
-  $s->execute([$id,$user,$body,$key,$reply]);api_reply(201,['ok'=>true,'message_id'=>(int)$db->lastInsertId(),'duplicate'=>false]);
+  $s=$db->prepare('INSERT INTO messages(conversation_id,sender_id,body,client_message_id,reply_to_message_id,expires_at) SELECT ?,?,?,?,?,CASE WHEN COALESCE(ds.duration_seconds,0)=0 THEN NULL ELSE UTC_TIMESTAMP()+INTERVAL ds.duration_seconds SECOND END FROM (SELECT 1) x LEFT JOIN conversation_disappearing_settings ds ON ds.conversation_id=?');
+  $s->execute([$id,$user,$body,$key,$reply,$id]);api_reply(201,['ok'=>true,'message_id'=>(int)$db->lastInsertId(),'duplicate'=>false]);
  }catch(PDOException $e){
   if(($e->errorInfo[1]??null)!==1062)throw $e;
   $s=$db->prepare('SELECT id,body,reply_to_message_id,deleted_for_everyone_at FROM messages WHERE conversation_id=? AND sender_id=? AND client_message_id=? LIMIT 1');
