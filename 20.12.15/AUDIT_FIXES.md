@@ -107,6 +107,13 @@ This version is a copy of 20.12.14 with targeted frontend fixes. 20.12.14 remain
 - AI Assistant conversation selection exposes aria-pressed state, and its static demo reply/no-model limitation is explicit; mobile navigation and touch targets are improved.
 - Search is not a real global index, and AI has no connected model or tools. Browser testing remains pending.
 
+## AI Agents and Agent Tasks follow-up fixes
+- AI Agents selected agent buttons expose aria-pressed, task titles require at least two non-whitespace characters, and existing task limits disable Create Demo Task.
+- AI Agents Clear Done disables when no completed tasks remain; unknown stored agent names display a safe fallback, and mobile navigation/touch targets improve.
+- Agent Tasks selected task and status filter buttons expose aria-pressed state; task creation validates minimum title length and uses native form validity.
+- Agent Tasks disables Create Task at its 100-task demo limit, labels its dialog close button, and improves keyboard focus and mobile navigation.
+- Both pages clarify that tasks are local simulations only. Real agent execution, orchestration, backend persistence and browser testing remain pending.
+
 ## Remaining work
 - Most pages still need full visual/browser audits and should not be considered bug-free.
 - Cross-page shared layout/design tokens and global navigation need further consolidation.
