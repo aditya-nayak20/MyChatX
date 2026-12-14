@@ -68,6 +68,14 @@ This version is a copy of 20.12.14 with targeted frontend fixes. 20.12.14 remain
 - Both pages receive mobile navigation, responsive header/metric layouts and larger touch targets.
 - No actual server-side security enforcement, blocking or session revocation was implemented; browser testing remains pending.
 
+## Archived Chats and Starred Messages follow-up fixes
+- Archived Chats explicitly describes its fictional browser-only data; selected chat and pin controls expose aria-pressed state.
+- Archived Chats Add Demo disables at the 100-chat limit, with larger touch targets and scrollable mobile navigation/filters.
+- Starred Messages explicitly identifies its local demo; selected messages expose aria-pressed state and search tolerates a missing chat name in stored records.
+- Starred Messages Add Demo and Clear All buttons disable when no applicable action remains.
+- Both pages improve narrow-screen metrics, wrapping headers, and keyboard-friendly controls.
+- Real archive and star synchronization with Chats remains unimplemented; browser testing is pending.
+
 ## Remaining work
 - Most pages still need full visual/browser audits and should not be considered bug-free.
 - Cross-page shared layout/design tokens and global navigation need further consolidation.
