@@ -142,3 +142,10 @@ The Chats UI polls every five seconds while the tab is visible, uses `after_id` 
 ## Phase 24: Authenticated image preview (initial)
 - The Shared Files panel now provides an explicit **Preview image** action for JPEG, PNG and WebP attachments. It fetches the attachment using the authenticated download endpoint, verifies the response MIME type and size, and displays it in a dismissible overlay. Object URLs are revoked on dismissal.
 - Preview requires a valid signed-in session and Phase 22's `011_attachments.sql` migration. This is **not** an inline thumbnail inside message bubbles; it loads the image on demand. PDF and TXT remain download-only. No video, voice, upload progress or mobile-device runtime testing is included.
+
+## Phase 25: Voice notes (initial)
+- The chat composer now has a microphone button using browser MediaRecorder. Tap once to start, again to stop; recording stops automatically after 60 seconds. The browser asks for microphone permission; HTTPS or localhost is required.
+- After recording, the user confirms sending or discards. Voice notes use the existing authenticated attachment upload with a 5 MiB voice limit, and appear as [Voice message] placeholders in message history.
+- Supported server-detected MIME types include audio/webm, video/webm (browser-generated WebM audio), audio/ogg, application/ogg, audio/mp4, audio/x-m4a. Actual browser and server MIME detection may differ; test target browsers and PHP finfo. No transcoding or antivirus scanning.
+- Voice playback is available from the Shared Files panel after an authenticated download. Voice notes do **not** yet render as inline audio players in message bubbles; no waveform, background recording, draft persistence or E2E encryption.
+- Migration 011, private upload access controls, PHP upload limits and live end-to-end tests remain mandatory before production use.
