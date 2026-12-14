@@ -9,7 +9,7 @@ try{
  $db=mychatx_db();
  $s=$db->prepare("SELECT 1 FROM conversation_members cm JOIN users u ON u.id=cm.user_id AND u.status='active' WHERE cm.conversation_id=? AND cm.user_id=?");
  $s->execute([$conversation,$user]);if(!$s->fetchColumn())api_reply(404,['ok'=>false,'message'=>'Conversation not found']);
- $s=$db->prepare('SELECT 1 FROM messages m LEFT JOIN message_hidden_for_users h ON h.message_id=m.id AND h.user_id=? WHERE m.id=? AND m.conversation_id=? AND h.message_id IS NULL');
+ $s=$db->prepare('SELECT 1 FROM messages m LEFT JOIN message_hidden_for_users h ON h.message_id=m.id AND h.user_id=? WHERE m.id=? AND m.conversation_id=? AND h.message_id IS NULL AND (m.expires_at IS NULL OR m.expires_at>UTC_TIMESTAMP())');
  $s->execute([$user,$message,$conversation]);if(!$s->fetchColumn())api_reply(404,['ok'=>false,'message'=>'Message not available']);
  $s=$db->prepare('SELECT m.id,m.sender_id,m.body,m.created_at,m.reply_to_message_id,m.edited_at,m.deleted_for_everyone_at,EXISTS(SELECT 1 FROM message_stars ms WHERE ms.message_id=m.id AND ms.user_id=?) AS is_starred FROM messages m LEFT JOIN message_hidden_for_users h ON h.message_id=m.id AND h.user_id=? WHERE m.conversation_id=? AND m.id BETWEEN ? AND ? AND h.message_id IS NULL ORDER BY m.id ASC LIMIT 51');
  $low=max(1,$message-25);$high=$message+25;$s->execute([$user,$user,$conversation,$low,$high]);

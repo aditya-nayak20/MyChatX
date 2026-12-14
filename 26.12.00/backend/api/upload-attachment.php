@@ -30,8 +30,8 @@ try{
  if(!move_uploaded_file($f['tmp_name'],$path))api_reply(503,['ok'=>false,'message'=>'Unable to store file']);
  chmod($path,0600);
  $db->beginTransaction();
- $q=$db->prepare("INSERT INTO messages(conversation_id,sender_id,body) VALUES(?,?,?)");
- $q->execute([$id,$user,$voice?'[Voice message]':($video?'[Video message]':'[Attachment]')]);$message=(int)$db->lastInsertId();
+ $q=$db->prepare("INSERT INTO messages(conversation_id,sender_id,body,expires_at) SELECT ?,?, ?,CASE WHEN COALESCE(ds.duration_seconds,0)=0 THEN NULL ELSE UTC_TIMESTAMP()+INTERVAL ds.duration_seconds SECOND END FROM (SELECT 1) x LEFT JOIN conversation_disappearing_settings ds ON ds.conversation_id=?");
+ $q->execute([$id,$user,$voice?'[Voice message]':($video?'[Video message]':'[Attachment]'),$id]);$message=(int)$db->lastInsertId();
  $q=$db->prepare('INSERT INTO message_attachments(message_id,storage_name,original_name,mime_type,byte_size) VALUES(?,?,?,?,?)');
  $q->execute([$message,$storage,$name,$mime,$size]);$db->commit();
  api_reply(201,['ok'=>true,'message_id'=>$message,'attachment_id'=>(int)$db->lastInsertId()]);
