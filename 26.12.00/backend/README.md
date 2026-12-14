@@ -201,3 +201,9 @@ The Chats UI polls every five seconds while the tab is visible, uses `after_id` 
 - `POST backend/api/chat-pin.php`: JSON `conversation_id`, `action` (`pin` or `unpin`) and `csrf_token`. Membership and active-account checks apply. Up to three pinned chats per user, serialized using a user-row lock.
 - `GET backend/api/conversations.php` includes `is_pinned` and orders pinned chats before others. The chat UI displays a pin icon and a pin/unpin control; pinned chats appear first within each selected filter, including Archived.
 - **Limitations:** the conversations API still caps results at 100; pinned conversations beyond that limit may not appear. No drag-and-drop ordering or pin reorder, and no live PHP/MySQL/browser integration tests yet.
+
+## Phase 35: Mark chat unread / read
+- Back up and apply `database/migrations/017_manual_unread.sql` after migration 016.
+- `POST backend/api/chat-unread.php`: JSON `conversation_id`, `action` (`unread` or `read`) and `csrf_token`. Active membership required. `unread` sets a per-user manual marker without rolling back read receipts. `read` removes the marker and advances the read cursor to the latest message.
+- `GET backend/api/conversations.php` now returns `is_marked_unread`. The Unread filter includes manually marked chats; the list displays a dot when no actual unread messages exist, plus a Mark Read/Unread control.
+- **Limitations:** opening a chat does not yet clear the manual unread marker automatically; use Mark as Read. The feature is not equivalent to undoing already-sent read receipts. No live PHP/MySQL/browser tests were run.
