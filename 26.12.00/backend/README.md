@@ -154,3 +154,9 @@ The Chats UI polls every five seconds while the tab is visible, uses `after_id` 
 - Chat messages with matching audio attachment records now show an on-demand **Play voice note** button. The browser fetches audio through the authenticated attachment download API and renders native audio controls inside the message bubble.
 - The implementation rehydrates players after message load and message mutation sync. Only the latest 100 shared attachment records are returned by the listing API, so older voice messages may not show inline controls.
 - Audio is downloaded into a browser Blob when clicked; this is not streaming, and playback requires supported MIME types and browser codecs. There is no waveform, recording timer UI, E2E encryption, or production browser testing.
+
+## Phase 27: Small video sharing (initial)
+- File picker accepts MP4 and WebM videos, up to 10 MiB. Upload API identifies video/mp4 and video/webm with server-side MIME sniffing and creates a [Video message] placeholder. Existing private attachment download and conversation membership checks apply.
+- Chat bubbles show an on-demand Load video button; video is fetched as an authenticated Blob and rendered using native HTML5 video controls. No external video URL is exposed, and there is no transcoding, thumbnail generation, streaming/range support, or compression.
+- Some audio-only WebM recordings are detected as video/webm by PHP finfo; filenames starting with voice- are treated as voice notes by the UI. This heuristic is not a security boundary and should be replaced with explicit media metadata in a later migration.
+- Only the latest 100 attachment records are returned by the listing API. Live PHP/MySQL and browser compatibility testing remains outstanding. Do not publicly deploy before verifying private upload access controls and malware/content scanning.
