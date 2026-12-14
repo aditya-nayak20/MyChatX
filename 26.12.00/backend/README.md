@@ -167,3 +167,8 @@ The Chats UI polls every five seconds while the tab is visible, uses `after_id` 
 - `GET backend/api/message-reactions.php?conversation_id=N&ids=1,2`: up to 100 IDs, returns counts and whether the current user reacted.
 - The chat UI now offers a basic prompt-based emoji picker and reaction chips with counts; chips toggle the current user's reaction. The client refreshes reactions during message loads and fallback polling.
 - **Limitations:** prompt UI is provisional; reaction changes are polled rather than instantly pushed via WebSocket; reaction GET requires migration 012; PHP/MySQL and browser integration tests have not been run.
+
+## Phase 29: Inline emoji reaction picker
+- The chat message reaction button now opens a compact six-emoji picker inside the selected message bubble instead of a browser prompt. Includes a Remove action, keyboard focus on the first option, Escape dismissal and outside-click dismissal.
+- Reaction persistence still uses the Phase 28 `message-reactions.php` API and requires migration `012_message_reactions.sql`.
+- **Limitations:** this is a functional UI iteration, not a full WhatsApp-style floating/positioned context menu. Reactions still refresh through API polling, and browser/PHP/MySQL integration tests have not been run.
