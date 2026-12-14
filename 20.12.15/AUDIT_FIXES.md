@@ -99,6 +99,14 @@ This version is a copy of 20.12.14 with targeted frontend fixes. 20.12.14 remain
 - Media checks that photo/video file extensions agree with their declared media type and disables Clear Demo when no temporary uploads remain; this is UI validation, not security-grade file verification.
 - Media mobile navigation, toolbars and action buttons are improved. Real chat/media backend sync and browser testing remain pending.
 
+## Explore and AI Assistant follow-up fixes
+- Explore message date filtering now uses the current date instead of a hard-coded December 14, 2026 timestamp; selected search results expose aria-pressed state.
+- Explore labels fictional data more clearly and improves mobile navigation, filter controls and touch targets.
+- AI Assistant prevents creating more than 50 local demo conversations and disables New Chat at that limit.
+- AI Assistant now checks room for both user and static assistant reply before adding a pair, preventing the 100-message cap from being exceeded; Clear Chat disables when empty.
+- AI Assistant conversation selection exposes aria-pressed state, and its static demo reply/no-model limitation is explicit; mobile navigation and touch targets are improved.
+- Search is not a real global index, and AI has no connected model or tools. Browser testing remains pending.
+
 ## Remaining work
 - Most pages still need full visual/browser audits and should not be considered bug-free.
 - Cross-page shared layout/design tokens and global navigation need further consolidation.
