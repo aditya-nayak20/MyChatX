@@ -1,0 +1,1 @@
+"use strict";const form=document.querySelector("form"),error=document.getElementById("form-error");form.addEventListener("submit",e=>{e.preventDefault();if(!form.checkValidity()){form.reportValidity();return}error.textContent="Demo only: sign-in backend is not connected. No session was created."});
