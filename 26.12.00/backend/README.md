@@ -149,3 +149,8 @@ The Chats UI polls every five seconds while the tab is visible, uses `after_id` 
 - Supported server-detected MIME types include audio/webm, video/webm (browser-generated WebM audio), audio/ogg, application/ogg, audio/mp4, audio/x-m4a. Actual browser and server MIME detection may differ; test target browsers and PHP finfo. No transcoding or antivirus scanning.
 - Voice playback is available from the Shared Files panel after an authenticated download. Voice notes do **not** yet render as inline audio players in message bubbles; no waveform, background recording, draft persistence or E2E encryption.
 - Migration 011, private upload access controls, PHP upload limits and live end-to-end tests remain mandatory before production use.
+
+## Phase 26: Inline voice player (initial)
+- Chat messages with matching audio attachment records now show an on-demand **Play voice note** button. The browser fetches audio through the authenticated attachment download API and renders native audio controls inside the message bubble.
+- The implementation rehydrates players after message load and message mutation sync. Only the latest 100 shared attachment records are returned by the listing API, so older voice messages may not show inline controls.
+- Audio is downloaded into a browser Blob when clicked; this is not streaming, and playback requires supported MIME types and browser codecs. There is no waveform, recording timer UI, E2E encryption, or production browser testing.
