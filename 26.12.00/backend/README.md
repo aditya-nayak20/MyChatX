@@ -99,3 +99,8 @@ The Chats UI polls every five seconds while the tab is visible, uses `after_id` 
 - `frontend/pages/starred-messages/index.html` now uses `starred-messages-live.js` rather than local demo messages. Authenticated GET `starred-messages.php` loads at most 100 saved text messages; search filters those 100 client-side. Unstar uses CSRF-protected `message-actions.php`; Copy uses browser Clipboard API.
 - Starred API now excludes per-user hidden and globally deleted messages. It does not implement pagination beyond 100, media stars, message deep links, or instant synchronization with other open browser tabs. Chat page star buttons do not yet load existing starred state.
 - No new migration. Requires previous migrations through 010. PHP/MySQL/browser integration tests have not been run.
+
+## Phase 16: Star toggle and conversation links
+- Message GET pagination includes per-user `is_starred` computed via `message_stars`; the chat star button now reflects the server state on load and toggles `star`/`unstar` with CSRF-protected requests.
+- The chat link button copies a URL containing `conversation_id` and `message_id`; current startup opens the conversation but does **not** scroll to or fetch the exact message. Clipboard access requires browser permission/secure context.
+- This phase does not add a migration. Requires previous migrations 001–010; no live PHP/MySQL/browser integration tests were run. Existing loaded star states may become stale across tabs until reloaded.
