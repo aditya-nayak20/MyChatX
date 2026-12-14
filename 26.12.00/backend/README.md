@@ -4,7 +4,7 @@
 
 ## Setup
 1. Create database `mychatx` in MySQL.
-2. Run `database/migrations/001_auth_users.sql` then `database/migrations/002_messaging.sql`, then `database/migrations/003_email_verification.sql`, then `database/migrations/004_presence_typing.sql`, then `database/migrations/005_read_receipts.sql`, then `database/migrations/006_delivery_receipts.sql`, then `database/migrations/007_message_idempotency.sql`, then `database/migrations/008_message_replies.sql`.
+2. Run `database/migrations/001_auth_users.sql` then `database/migrations/002_messaging.sql`, then `database/migrations/003_email_verification.sql`, then `database/migrations/004_presence_typing.sql`, then `database/migrations/005_read_receipts.sql`, then `database/migrations/006_delivery_receipts.sql`, then `database/migrations/007_message_idempotency.sql`, then `database/migrations/008_message_replies.sql`, then `database/migrations/009_message_actions.sql`.
 3. Configure environment variables `MYCHATX_DB_HOST`, `MYCHATX_DB_PORT`, `MYCHATX_DB_NAME`, `MYCHATX_DB_USER`, `MYCHATX_DB_PASSWORD` in Apache/PHP; do not commit credentials.
 4. Serve the repository from Apache on localhost or HTTPS. Never use `file://`.
 5. Set `MYCHATX_MAIL_FROM` to a valid sender address and `MYCHATX_OTP_PEPPER` to a securely generated random secret (at least 32 characters). Configure a working mail transport for PHP `mail()` (Windows XAMPP does not normally send mail without SMTP configuration). Keep the pepper secret and stable; rotating it invalidates outstanding codes.\n6. Registration creates **pending** accounts and attempts email delivery. Verify before login. No automatic sign-in occurs.
@@ -75,3 +75,9 @@ The Chats UI polls every five seconds while the tab is visible, uses `after_id` 
 - POST messages accepts optional `reply_to_message_id`; backend checks the target exists **in the same conversation**. The idempotency key cannot be reused with a different reply target.
 - GET messages now includes `reply_to_message_id`. Chat UI offers a reply action, composer preview and cancel. Display currently shows the referenced message ID, not a fetched original-message excerpt. Edit, forward, delete, and star are not implemented.
 - No PHP/MySQL/browser integration test has been run. Apply migration before using updated APIs.
+
+## Phase 12: Message edit and personal stars
+- Apply `009_message_actions.sql` **once** after 008, with a database backup. Adds `messages.edited_at` and `message_stars`.
+- `POST backend/api/message-actions.php` accepts authenticated CSRF-protected JSON: `{"action":"edit","message_id":123,"body":"updated","csrf_token":"..."}` or `{"action":"star"|"unstar","message_id":123,"csrf_token":"..."}`. Editing is sender-only and limited to 15 minutes using the database UTC clock; starred state is per user.
+- `GET backend/api/starred-messages.php` returns at most 100 starred messages in conversations the user currently belongs to.
+- Chats UI has Edit and Star buttons. Current UI does not load existing starred state, does not expose Unstar, and the separate Starred Messages page is not yet wired to this API. No delete/forward support yet. Edits to already-loaded messages in another browser are not refreshed by the incremental message polling; a full reload is required. No browser/MySQL integration tests were performed.
