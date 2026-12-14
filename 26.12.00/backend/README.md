@@ -195,3 +195,9 @@ The Chats UI polls every five seconds while the tab is visible, uses `after_id` 
 - `POST backend/api/chat-mute.php`: JSON `conversation_id`, `duration` (`8h`, `1w`, `always`, or `off`) and `csrf_token`. Active conversation membership required; expiry timestamps are stored in UTC. `NULL` expiry means muted indefinitely.
 - `GET backend/api/conversations.php` includes `is_muted` and `muted_until` for the requesting user. Chat list displays a bell control and a muted icon with duration details; the current selection uses a basic browser prompt.
 - **Important:** this phase stores mute preferences only. Notification delivery services must explicitly consult `conversation_mutes` to suppress push/desktop alerts. Chat messages, unread counts and polling remain active; no real PHP/MySQL/browser integration tests were performed.
+
+## Phase 34: Per-user pinned chats
+- Back up the database and apply `database/migrations/016_chat_pins.sql` after migration 015.
+- `POST backend/api/chat-pin.php`: JSON `conversation_id`, `action` (`pin` or `unpin`) and `csrf_token`. Membership and active-account checks apply. Up to three pinned chats per user, serialized using a user-row lock.
+- `GET backend/api/conversations.php` includes `is_pinned` and orders pinned chats before others. The chat UI displays a pin icon and a pin/unpin control; pinned chats appear first within each selected filter, including Archived.
+- **Limitations:** the conversations API still caps results at 100; pinned conversations beyond that limit may not appear. No drag-and-drop ordering or pin reorder, and no live PHP/MySQL/browser integration tests yet.
