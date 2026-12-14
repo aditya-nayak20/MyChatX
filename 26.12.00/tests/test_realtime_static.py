@@ -21,6 +21,12 @@ class RealtimeStaticTests(unittest.TestCase):
     def test_client_refreshes_visible_messages_on_websocket_signal(self):
         source = (ROOT / "frontend" / "pages" / "chats" / "chats-live.js").read_text(encoding="utf-8")
         self.assertIn('await syncVisibleMessages();await refreshReceipts()', source)
+    def test_fallback_poll_refreshes_mutations(self):
+        source = (ROOT / "frontend" / "pages" / "chats" / "chats-live.js").read_text(encoding="utf-8")
+        self.assertIn('await loadMessages("new");await syncVisibleMessages();await refreshReceipts()', source)
+    def test_chat_switch_resets_loading_state(self):
+        source = (ROOT / "frontend" / "pages" / "chats" / "chats-live.js").read_text(encoding="utf-8")
+        self.assertIn("state.selected=c.id;state.loading=false;", source)
     def test_authenticated_sync_endpoint_checks_membership(self):
         source = (ROOT / "backend" / "api" / "message-sync.php").read_text(encoding="utf-8")
         self.assertIn("conversation_members", source)
