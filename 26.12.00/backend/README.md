@@ -4,7 +4,7 @@
 
 ## Setup
 1. Create database `mychatx` in MySQL.
-2. Run `database/migrations/001_auth_users.sql` then `database/migrations/002_messaging.sql`, then `database/migrations/003_email_verification.sql`.
+2. Run `database/migrations/001_auth_users.sql` then `database/migrations/002_messaging.sql`, then `database/migrations/003_email_verification.sql`, then `database/migrations/004_presence_typing.sql`.
 3. Configure environment variables `MYCHATX_DB_HOST`, `MYCHATX_DB_PORT`, `MYCHATX_DB_NAME`, `MYCHATX_DB_USER`, `MYCHATX_DB_PASSWORD` in Apache/PHP; do not commit credentials.
 4. Serve the repository from Apache on localhost or HTTPS. Never use `file://`.
 5. Set `MYCHATX_MAIL_FROM` to a valid sender address and `MYCHATX_OTP_PEPPER` to a securely generated random secret (at least 32 characters). Configure a working mail transport for PHP `mail()` (Windows XAMPP does not normally send mail without SMTP configuration). Keep the pepper secret and stable; rotating it invalidates outstanding codes.\n6. Registration creates **pending** accounts and attempts email delivery. Verify before login. No automatic sign-in occurs.
@@ -33,3 +33,9 @@ Mutations require JSON, same-origin and CSRF token (in JSON or `X-CSRF-Token` he
 
 ## Phase 3: Incremental message synchronization
 The Chats UI polls every five seconds while the tab is visible, uses `after_id` to fetch new messages, and loads older messages with `before_id` on upward scroll. This is **HTTP polling**, not WebSockets or instant delivery. The frontend and backend have not been run together in a browser/MySQL environment yet. Load tests, reconnect handling, unread state, delivery/read receipts, duplicate direct-chat prevention and production session/rate limiting remain outstanding.
+
+## Phase 4: Presence and typing (HTTP polling, not WebSockets)
+- `POST backend/api/presence.php` with JSON `{"csrf_token":"..."}` records current user activity; `GET backend/api/presence.php?conversation_id=N` returns online flags for other active conversation members. Online means heartbeat within 45 seconds, not guaranteed real connectivity.
+- `POST backend/api/typing.php?conversation_id=N` with JSON `{"typing":true,"csrf_token":"..."}` updates a seven-second typing signal; `typing:false` clears it. `GET` returns active typing names. All endpoints require an authenticated session and conversation membership for reads and typing.
+- Chats page sends activity and polls approximately every five seconds while visible. This is a first-pass integration, **not browser/database tested**.
+- **Privacy/production gaps:** No presence visibility controls, block enforcement, per-IP rate limiting, WebSocket delivery, reconnect protocol, or production monitoring. Heartbeat and typing state are server-visible metadata. No E2EE is implemented.
