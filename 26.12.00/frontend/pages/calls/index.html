@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="MyChatX Calls UI prototype"><title>MyChatX | Calls</title><link rel="stylesheet" href="./calls.css"></head>
+<body><div class="layout">
+<aside class="sidebar"><a class="brand" href="../chats/index.html"><span class="logo">X</span><span>MyChatX</span></a><nav aria-label="Main navigation"><a href="../chats/index.html">◉ <span>Chats</span></a><a class="active" href="./index.html" aria-current="page">☎ <span>Calls</span></a><a href="../profile/index.html">♙ <span>Profile</span></a><a href="../groups/index.html">♧ <span>Groups</span></a><a href="../settings/index.html">⚙ <span>Settings</span></a></nav><small class="sidefoot">MyChatX • Calls demo</small></aside>
+<main class="main"><header class="heading"><div><span class="eyebrow">CONNECT WITH PEOPLE</span><h1>Calls <span class="wave">✦</span></h1><p>Stay close, wherever you are.</p></div><button type="button" id="new-call" class="primary">＋ New Call</button></header>
+<div class="content">
+<section class="call-panel"><div class="panel-title"><div><h2>Recent Calls</h2><p>Your recent conversations</p></div><span class="count" id="result-count">0 calls</span></div>
+<label class="search-wrap"><span>⌕</span><input id="search" type="search" placeholder="Search calls or contacts…" aria-label="Search calls"></label>
+<div class="filters" role="group" aria-label="Filter calls"><button class="filter selected" data-filter="all" aria-pressed="true">All Calls</button><button class="filter" data-filter="missed" aria-pressed="false">Missed</button><button class="filter" data-filter="incoming" aria-pressed="false">Incoming</button><button class="filter" data-filter="outgoing" aria-pressed="false">Outgoing</button></div>
+<div class="call-list" id="call-list" aria-live="polite"></div></section>
+<aside class="right-col"><section class="spotlight"><div class="sparkle">✦</div><h2>Every conversation matters.</h2><p>Connect with friends, family and your team — from anywhere.</p><div class="spotlight-art" aria-hidden="true"><span class="face face-one">AN</span><span class="face face-two">SK</span><span class="face face-three">JB</span></div><button class="light-btn" id="quick-call">Start a call →</button></section>
+<section class="card quick"><h3>Quick Contacts</h3><p>Tap to preview a call</p><div id="quick-contacts"></div></section>
+<section class="card note"><strong>Prototype notice</strong><p>Call history and contacts are sample data. Audio/video calling, permissions, signaling and call logs are not connected to a backend.</p></section></aside>
+</div></main></div>
+<dialog id="call-dialog" aria-labelledby="dialog-title"><form method="dialog" class="dialog"><button class="close" value="cancel" aria-label="Close">✕</button><div class="dialog-avatar" id="dialog-avatar">AN</div><h2 id="dialog-title">Call preview</h2><p id="dialog-contact"></p><div class="call-types"><button type="button" id="audio-choice">☎ Audio Call</button><button type="button" id="video-choice">▣ Video Call</button></div><p class="dialog-note" id="dialog-note">This is a UI preview; no call will be placed.</p></form></dialog>
+<div id="toast" role="status" aria-live="polite"></div><script src="./calls.js"></script></body></html>
