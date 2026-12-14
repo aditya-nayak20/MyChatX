@@ -160,3 +160,10 @@ The Chats UI polls every five seconds while the tab is visible, uses `after_id` 
 - Chat bubbles show an on-demand Load video button; video is fetched as an authenticated Blob and rendered using native HTML5 video controls. No external video URL is exposed, and there is no transcoding, thumbnail generation, streaming/range support, or compression.
 - Some audio-only WebM recordings are detected as video/webm by PHP finfo; filenames starting with voice- are treated as voice notes by the UI. This heuristic is not a security boundary and should be replaced with explicit media metadata in a later migration.
 - Only the latest 100 attachment records are returned by the listing API. Live PHP/MySQL and browser compatibility testing remains outstanding. Do not publicly deploy before verifying private upload access controls and malware/content scanning.
+
+## Phase 28: Message reactions (initial)
+- Apply `database/migrations/012_message_reactions.sql` after 011 (back up the database first). A user can set one reaction per message, replace it or remove it.
+- `POST backend/api/message-reactions.php`: JSON `message_id`, `emoji` (👍 ❤️ 😂 😮 😢 🙏 or empty to remove), and `csrf_token`. Membership, hidden-message, global-deletion and rate-limit checks apply.
+- `GET backend/api/message-reactions.php?conversation_id=N&ids=1,2`: up to 100 IDs, returns counts and whether the current user reacted.
+- The chat UI now offers a basic prompt-based emoji picker and reaction chips with counts; chips toggle the current user's reaction. The client refreshes reactions during message loads and fallback polling.
+- **Limitations:** prompt UI is provisional; reaction changes are polled rather than instantly pushed via WebSocket; reaction GET requires migration 012; PHP/MySQL and browser integration tests have not been run.
