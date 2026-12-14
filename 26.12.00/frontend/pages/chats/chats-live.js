@@ -28,7 +28,8 @@
    if(mode==="older"){messages.prepend(fragment);messages.scrollTop=previousTop+(messages.scrollHeight-previousHeight);state.hasOlder=d.has_more}
    else {messages.append(fragment);if(mode==="initial"){state.hasOlder=d.has_more;messages.scrollTop=messages.scrollHeight}else if(atBottom&&inserted)messages.scrollTop=messages.scrollHeight}
    if(mode==="initial"&&!d.messages.length){const p=document.createElement("p");p.className="empty-chat";p.textContent="No messages yet. Send the first message.";messages.append(p)}
-   if(inserted){const empty=messages.querySelector(".empty-chat");if(empty)empty.remove()}\n   if(d.messages.length&&document.visibilityState==="visible"){const last=Number(d.messages[d.messages.length-1].id);acknowledgeDelivery(id,last);if(mode!=="older"&&app.classList.contains("chat-open"))markRead(id,last)}if(mode==="initial"||inserted)refreshReceipts();
+   if(inserted){const empty=messages.querySelector(".empty-chat");if(empty)empty.remove()}
+   if(d.messages.length&&document.visibilityState==="visible"){const last=Number(d.messages[d.messages.length-1].id);acknowledgeDelivery(id,last);if(mode!=="older"&&app.classList.contains("chat-open"))markRead(id,last)}if(mode==="initial"||inserted)refreshReceipts();
   }catch(e){status(e.message)}finally{state.loading=false}
  }
  messages.addEventListener("scroll",()=>{if(messages.scrollTop<60&&state.hasOlder&&!state.loading)loadMessages("older")});
@@ -55,19 +56,34 @@
  document.addEventListener("visibilitychange",()=>{if(document.hidden)sendTyping(false);else {updateActivity();if(state.selected&&state.newest){acknowledgeDelivery(state.selected,state.newest);markRead(state.selected,state.newest)}}});
  async function startRealtime(){
   const endpoint=window.MYCHATX_WS_URL;
-  if(typeof endpoint!=="string"||!/^wss:\/\//.test(endpoint)&&!(location.hostname==="localhost"&&/^ws:\/\/(localhost|127\.0\.0\.1)(:\d+)?\/ws$/.test(endpoint)))return;
-  let url;try{url=new URL(endpoint);if(url.pathname!=="/ws")return}catch(_){return}
+  if(typeof endpoint!=="string")return;
+  let url;
+  try{url=new URL(endpoint);if(url.pathname!=="/ws"||url.search||url.hash)return;
+   const local=["localhost","127.0.0.1"].includes(location.hostname);
+   if(url.protocol!=="wss:"&&!(local&&url.protocol==="ws:"&&["localhost","127.0.0.1"].includes(url.hostname)))return;
+  }catch(_){return}
+  let socket=null,retry=null,stopped=false,attempt=0,connecting=false;
+  function schedule(){if(stopped||retry!==null||document.hidden)return;const delay=Math.min(30000,1000*Math.pow(2,Math.min(attempt++,5)));retry=setTimeout(()=>{retry=null;connect()},delay)}
   async function connect(){
-   if(document.hidden)return;
+   if(stopped||document.hidden||connecting||socket&&socket.readyState<2)return;
+   connecting=true;
    try{
     const d=await request("ws-ticket.php",{method:"POST",body:JSON.stringify({csrf_token:state.csrf})});
-    url.searchParams.set("ticket",d.ticket);
-    const ws=new WebSocket(url.toString());
-    ws.addEventListener("message",async e=>{let event;try{event=JSON.parse(e.data)}catch(_){return}if(event.type!=="conversations_changed")return;try{await loadConversations();if(state.selected&&event.conversation_ids.includes(state.selected))await loadMessages("new")}catch(_){}});
-    ws.addEventListener("close",()=>{if(!document.hidden)setTimeout(connect,10000)});
-    window.addEventListener("pagehide",()=>ws.close(),{once:true});
-   }catch(_){if(!document.hidden)setTimeout(connect,15000)}
+    if(stopped||document.hidden)return;
+    const target=new URL(url.toString());target.searchParams.set("ticket",d.ticket);
+    const ws=new WebSocket(target.toString());socket=ws;
+    ws.addEventListener("open",()=>{attempt=0});
+    ws.addEventListener("message",async e=>{
+     let event;try{event=JSON.parse(e.data)}catch(_){return}
+     if(event.type!=="conversations_changed"||!Array.isArray(event.conversation_ids))return;
+     try{await loadConversations();if(state.selected&&event.conversation_ids.includes(state.selected)){await loadMessages("new");await refreshReceipts()}}catch(_){}
+    });
+    ws.addEventListener("close",()=>{if(socket===ws)socket=null;schedule()});
+    ws.addEventListener("error",()=>ws.close());
+   }catch(_){schedule()}finally{connecting=false}
   }
+  document.addEventListener("visibilitychange",()=>{if(document.hidden){if(retry!==null){clearTimeout(retry);retry=null}if(socket)socket.close()}else connect()});
+  window.addEventListener("pagehide",()=>{stopped=true;if(retry!==null)clearTimeout(retry);if(socket)socket.close()},{once:true});
   connect();
  }
  function wire(){form.addEventListener("submit",send);$("search").addEventListener("input",drawList);document.querySelectorAll(".filter").forEach(b=>b.addEventListener("click",()=>{state.filter=b.dataset.filter;document.querySelectorAll(".filter").forEach(x=>{x.classList.toggle("selected",x===b);x.setAttribute("aria-pressed",String(x===b))});if(state.filter==="favorites")status("Favorites filter is not yet implemented");drawList()}));
