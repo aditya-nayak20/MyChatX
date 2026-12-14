@@ -208,10 +208,32 @@
     const row=document.createElement("p"),link=document.createElement("a");
     link.textContent=item.original_name+" ("+Math.ceil(Number(item.byte_size)/1024)+" KB)";
     link.href=base+"download-attachment.php?attachment_id="+encodeURIComponent(item.attachment_id);
-    row.append(link);panel.append(row);
+    row.append(link);if(["image/jpeg","image/png","image/webp"].includes(item.mime_type))renderImagePreview(item,row);panel.append(row);
    }
    messages.parentNode.insertBefore(panel,messages);
   }catch(e){status("Unable to load files: "+e.message)}
+ }
+ async function renderImagePreview(item,container){
+  const url=base+"download-attachment.php?attachment_id="+encodeURIComponent(item.attachment_id);
+  const preview=document.createElement("button");preview.type="button";preview.textContent="Preview image";preview.style.cssText="display:block;margin-top:6px;border:0;background:transparent;color:#1768c1;cursor:pointer";
+  container.append(preview);
+  preview.addEventListener("click",async()=>{
+   preview.disabled=true;
+   try{
+    const response=await fetch(url,{credentials:"same-origin",headers:{"Accept":"image/*"}});
+    if(!response.ok)throw Error("Download unavailable");
+    const blob=await response.blob();
+    if(!["image/jpeg","image/png","image/webp"].includes(blob.type)||blob.size>10485760)throw Error("Unsupported image");
+    const objectUrl=URL.createObjectURL(blob);
+    const overlay=document.createElement("div");overlay.setAttribute("role","dialog");overlay.setAttribute("aria-label","Image preview");
+    overlay.style.cssText="position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.9);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:20px";
+    const close=document.createElement("button");close.type="button";close.textContent="Close preview";close.style.cssText="padding:10px;border-radius:8px";
+    const image=document.createElement("img");image.src=objectUrl;image.alt=item.original_name;image.style.cssText="max-width:95%;max-height:75vh;object-fit:contain";
+    const dismiss=()=>{overlay.remove();URL.revokeObjectURL(objectUrl);preview.disabled=false};
+    close.addEventListener("click",dismiss);overlay.addEventListener("click",e=>{if(e.target===overlay)dismiss()});
+    overlay.append(close,image);document.body.append(overlay);close.focus();
+   }catch(e){preview.disabled=false;status("Preview unavailable: "+e.message)}
+  });
  }
  function chooseAttachment(){
   if(!state.selected){status("Select a conversation first");return}
