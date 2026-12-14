@@ -13,11 +13,11 @@ try{
   $after=$afterRaw===null?null:filter_var($afterRaw,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);
   if($before===false||$after===false)api_reply(422,['ok'=>false,'message'=>'Invalid message cursor']);
   if($after!==null){
-   $s=$db->prepare('SELECT id,sender_id,body,created_at,reply_to_message_id FROM messages WHERE conversation_id=? AND id>? ORDER BY id ASC LIMIT 51');
+   $s=$db->prepare('SELECT id,sender_id,body,created_at,reply_to_message_id,edited_at FROM messages WHERE conversation_id=? AND id>? ORDER BY id ASC LIMIT 51');
    $s->execute([$id,$after]);$rows=$s->fetchAll();$more=count($rows)>50;$rows=array_slice($rows,0,50);
    api_reply(200,['ok'=>true,'messages'=>$rows,'has_more'=>$more,'direction'=>'after']);
   }
-  $s=$db->prepare('SELECT id,sender_id,body,created_at,reply_to_message_id FROM messages WHERE conversation_id=? AND id<? ORDER BY id DESC LIMIT 51');
+  $s=$db->prepare('SELECT id,sender_id,body,created_at,reply_to_message_id,edited_at FROM messages WHERE conversation_id=? AND id<? ORDER BY id DESC LIMIT 51');
   $s->execute([$id,$before?:PHP_INT_MAX]);$rows=$s->fetchAll();$more=count($rows)>50;$rows=array_reverse(array_slice($rows,0,50));
   api_reply(200,['ok'=>true,'messages'=>$rows,'has_more'=>$more,'direction'=>'before']);
  }
