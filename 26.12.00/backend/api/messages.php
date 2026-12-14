@@ -13,12 +13,12 @@ try{
   $after=$afterRaw===null?null:filter_var($afterRaw,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);
   if($before===false||$after===false)api_reply(422,['ok'=>false,'message'=>'Invalid message cursor']);
   if($after!==null){
-   $s=$db->prepare('SELECT id,sender_id,body,created_at,reply_to_message_id,edited_at FROM messages WHERE conversation_id=? AND id>? ORDER BY id ASC LIMIT 51');
-   $s->execute([$id,$after]);$rows=$s->fetchAll();$more=count($rows)>50;$rows=array_slice($rows,0,50);
+   $s=$db->prepare('SELECT m.id,m.sender_id,m.body,m.created_at,m.reply_to_message_id,m.edited_at,m.deleted_for_everyone_at FROM messages m LEFT JOIN message_hidden_for_users h ON h.message_id=m.id AND h.user_id=? WHERE h.message_id IS NULL AND m.conversation_id=? AND m.id id>? ORDER BY id ASC LIMIT 51');
+   $s->execute([$user,$id,$after]);$rows=$s->fetchAll();$more=count($rows)>50;$rows=array_slice($rows,0,50);
    api_reply(200,['ok'=>true,'messages'=>$rows,'has_more'=>$more,'direction'=>'after']);
   }
-  $s=$db->prepare('SELECT id,sender_id,body,created_at,reply_to_message_id,edited_at FROM messages WHERE conversation_id=? AND id<? ORDER BY id DESC LIMIT 51');
-  $s->execute([$id,$before?:PHP_INT_MAX]);$rows=$s->fetchAll();$more=count($rows)>50;$rows=array_reverse(array_slice($rows,0,50));
+  $s=$db->prepare('SELECT m.id,m.sender_id,m.body,m.created_at,m.reply_to_message_id,m.edited_at,m.deleted_for_everyone_at FROM messages m LEFT JOIN message_hidden_for_users h ON h.message_id=m.id AND h.user_id=? WHERE h.message_id IS NULL AND m.conversation_id=? AND m.id id<? ORDER BY id DESC LIMIT 51');
+  $s->execute([$user,$id,$before?:PHP_INT_MAX]);$rows=$s->fetchAll();$more=count($rows)>50;$rows=array_reverse(array_slice($rows,0,50));
   api_reply(200,['ok'=>true,'messages'=>$rows,'has_more'=>$more,'direction'=>'before']);
  }
  api_method('POST');$d=api_json();api_rate('messages',60,60);$body=$d['body']??null;
@@ -30,7 +30,7 @@ try{
  if(array_key_exists('reply_to_message_id',$d)&&$d['reply_to_message_id']!==null){
   $reply=filter_var($d['reply_to_message_id'],FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);
   if(!$reply)api_reply(422,['ok'=>false,'message'=>'Invalid reply target']);
-  $check=$db->prepare('SELECT 1 FROM messages WHERE id=? AND conversation_id=?');$check->execute([$reply,$id]);
+  $check=$db->prepare('SELECT 1 FROM messages WHERE id=? AND conversation_id=? AND deleted_for_everyone_at IS NULL');$check->execute([$reply,$id]);
   if(!$check->fetchColumn())api_reply(422,['ok'=>false,'message'=>'Reply target must be in the same conversation']);
  }
  try{
@@ -38,9 +38,10 @@ try{
   $s->execute([$id,$user,$body,$key,$reply]);api_reply(201,['ok'=>true,'message_id'=>(int)$db->lastInsertId(),'duplicate'=>false]);
  }catch(PDOException $e){
   if(($e->errorInfo[1]??null)!==1062)throw $e;
-  $s=$db->prepare('SELECT id,body,reply_to_message_id FROM messages WHERE conversation_id=? AND sender_id=? AND client_message_id=? LIMIT 1');
+  $s=$db->prepare('SELECT id,body,reply_to_message_id,deleted_for_everyone_at FROM messages WHERE conversation_id=? AND sender_id=? AND client_message_id=? LIMIT 1');
   $s->execute([$id,$user,$key]);$existing=$s->fetch();
   if(!$existing)throw $e;
+  if($existing['deleted_for_everyone_at']!==null)api_reply(409,['ok'=>false,'message'=>'Message was deleted']);
   if(!hash_equals(hash('sha256',$existing['body']),hash('sha256',$body)))api_reply(409,['ok'=>false,'message'=>'Idempotency key reused with different content']);
   if(($existing['reply_to_message_id']===null?null:(int)$existing['reply_to_message_id'])!==$reply)api_reply(409,['ok'=>false,'message'=>'Idempotency key reused with different reply target']);
   api_reply(200,['ok'=>true,'message_id'=>(int)$existing['id'],'duplicate'=>true]);

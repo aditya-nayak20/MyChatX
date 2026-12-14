@@ -6,8 +6,9 @@ $action=$d['action']??null;
 if(!$id||!in_array($action,['edit','star','unstar'],true))api_reply(422,['ok'=>false,'message'=>'Invalid message or action']);
 try{
  $db=mychatx_db();
- $s=$db->prepare("SELECT m.id,m.sender_id,m.created_at FROM messages m JOIN conversation_members cm ON cm.conversation_id=m.conversation_id AND cm.user_id=? JOIN users u ON u.id=cm.user_id AND u.status='active' WHERE m.id=? LIMIT 1");
+ $s=$db->prepare("SELECT m.id,m.sender_id,m.created_at,m.deleted_for_everyone_at FROM messages m JOIN conversation_members cm ON cm.conversation_id=m.conversation_id AND cm.user_id=? JOIN users u ON u.id=cm.user_id AND u.status='active' WHERE m.id=? LIMIT 1");
  $s->execute([$me,$id]);$message=$s->fetch();if(!$message)api_reply(404,['ok'=>false,'message'=>'Message not found']);
+ if($message['deleted_for_everyone_at']!==null)api_reply(409,['ok'=>false,'message'=>'Message deleted']);
  if($action==='edit'){
   if((int)$message['sender_id']!==$me)api_reply(403,['ok'=>false,'message'=>'Only the sender can edit']);
   $body=$d['body']??null;
