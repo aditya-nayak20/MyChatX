@@ -44,6 +44,13 @@ This version is a copy of 20.12.14 with targeted frontend fixes. 20.12.14 remain
 - Notification selection buttons expose selected state, and bulk action buttons disable when there is nothing to do.
 - Notification mobile navigation, filters and headers adapt to narrow screens.
 
+## Signin and Signup follow-up fixes
+- Signin no longer routes Forgot Password to an unrelated demo OTP page; recovery is explicitly marked unavailable.
+- Signin prototype copy accurately distinguishes unavailable login from pending-account registration, and clears stale validation feedback.
+- Signup validates trimmed names, preserves client-side password checks, and submits trimmed name/email to the existing PHP registration API.
+- Both auth pages improve keyboard focus, narrow-screen spacing, and small-screen layout.
+- Sign-in backend and email verification remain unimplemented; no real browser validation was performed.
+
 ## Remaining work
 - Most pages still need full visual/browser audits and should not be considered bug-free.
 - Cross-page shared layout/design tokens and global navigation need further consolidation.
