@@ -183,3 +183,9 @@ The Chats UI polls every five seconds while the tab is visible, uses `after_id` 
 - `POST backend/api/pinned-messages.php`: JSON `message_id`, `action` (`pin` or `unpin`), and `csrf_token`.
 - `GET backend/api/pinned-messages.php?conversation_id=N`: returns up to three visible pins. Chat UI shows a pinned-message strip and a pin action in each message's ⋯ menu. Clicking a pin attempts to jump to that message.
 - **Limitations:** pins are shared at the conversation level; any active member may unpin them (no admin-only rules). Personally hidden or globally deleted messages are filtered from GET. No pin expiration, real-time push, PHP/MySQL integration tests or browser tests yet.
+
+## Phase 32: Per-user chat archive and unarchive
+- Apply `database/migrations/014_chat_archive.sql` after 013; back up the database first. The new `conversation_archives` table tracks each user's archived conversations separately, without deleting chats or messages.
+- `POST backend/api/chat-archive.php` accepts JSON `conversation_id`, `action` (`archive` or `unarchive`) and `csrf_token`. Active conversation membership is required.
+- `GET backend/api/conversations.php` now returns `is_archived`. The chat list has an Archived filter and per-chat Archive/Unarchive controls. Archived chats are excluded from All, Groups and Unread filters.
+- **Limitations:** archived chats remain accessible; new incoming messages do not automatically unarchive them. The list API returns only the latest 100 conversations. Live PHP/MySQL/browser tests have not been run.
