@@ -114,6 +114,12 @@ This version is a copy of 20.12.14 with targeted frontend fixes. 20.12.14 remain
 - Agent Tasks disables Create Task at its 100-task demo limit, labels its dialog close button, and improves keyboard focus and mobile navigation.
 - Both pages clarify that tasks are local simulations only. Real agent execution, orchestration, backend persistence and browser testing remain pending.
 
+## Help & Support and About follow-up fixes
+- Help & Support clearly labels local demo requests, enforces minimum lengths for name/subject/details, disables submission at the existing 30-request limit and disables Clear All when empty.
+- Help & Support improves mobile navigation, FAQ layout and touch targets. No support tickets are sent to a server.
+- About clarifies the prototype status, labels 20.12.15 as the frontend audit snapshot (not a released product version), and improves mobile navigation and content layout.
+- All 31 frontend pages have now received a first code audit/fix pass; this is not a browser-tested, accessibility-certified or production-ready release. Integration testing, security review, backend features and real-device testing remain outstanding.
+
 ## Remaining work
 - Most pages still need full visual/browser audits and should not be considered bug-free.
 - Cross-page shared layout/design tokens and global navigation need further consolidation.
