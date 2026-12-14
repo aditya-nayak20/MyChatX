@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="MyChatX profile page prototype">
+  <title>MyChatX | My Profile</title>
+  <link rel="stylesheet" href="./profile.css">
+</head>
+<body>
+<div class="app-shell">
+  <aside class="sidebar">
+    <a class="brand" href="../chats/index.html"><span class="brand-mark">X</span><span>MyChatX</span></a>
+    <nav aria-label="Main navigation">
+      <a href="../chats/index.html">◉ <span>Chats</span></a>
+      <a href="../calls/index.html" data-unavailable="Calls">☎ <span>Calls</span></a>
+      <a href="../groups/index.html" data-unavailable="Groups">♧ <span>Groups</span></a>
+      <a href="../channels/index.html" data-unavailable="Channels">◎ <span>Channels</span></a>
+      <a class="active" href="./index.html" aria-current="page">♙ <span>My Profile</span></a>
+      <a href="../settings/index.html" data-unavailable="Settings">⚙ <span>Settings</span></a>
+    </nav>
+    <div class="sidebar-footer">MyChatX • Profile demo</div>
+  </aside>
+  <main class="content">
+    <header class="topbar"><div><p class="eyebrow">ACCOUNT / PROFILE</p><h1>My Profile</h1><p class="subtitle">Personalize your MyChatX identity and public details.</p></div><a class="back" href="../chats/index.html">← Back to Chats</a></header>
+    <div class="columns">
+      <section class="card identity" aria-labelledby="identity-title">
+        <div class="cover"><span class="cover-pattern"></span><span class="cover-label">MyChatX • Connected</span></div>
+        <div class="avatar-wrap"><div class="avatar" id="avatar" aria-label="Profile initials">AN</div><button id="avatar-button" type="button" class="avatar-edit" aria-label="Change avatar">✎</button><input id="avatar-file" type="file" accept="image/png,image/jpeg,image/webp" hidden></div>
+        <h2 id="identity-title"><span id="display-name">Aditya Nayak</span> <span class="verified" title="Demo decoration only">✦</span></h2>
+        <p id="display-handle" class="handle">@adityanayak</p>
+        <p id="display-bio" class="bio">Building ideas, connecting people, and creating something amazing. 🚀</p>
+        <div class="status"><span class="status-dot"></span> Available</div>
+        <div class="stats"><div><strong>12</strong><small>Contacts (demo)</small></div><div><strong>5</strong><small>Groups (demo)</small></div><div><strong>3</strong><small>Channels (demo)</small></div></div>
+        <button class="outline" id="copy-profile" type="button">⧉ Copy profile handle</button>
+      </section>
+      <section class="card editor" aria-labelledby="edit-title">
+        <div class="section-heading"><div><p class="eyebrow">YOUR INFORMATION</p><h2 id="edit-title">Edit Profile</h2></div><span class="pill">Demo Mode</span></div>
+        <form id="profile-form" novalidate>
+          <div class="two-cols">
+            <label class="field"><span>Full name</span><input id="full-name" name="fullName" autocomplete="name" maxlength="60" required value="Aditya Nayak"></label>
+            <label class="field"><span>Username</span><div class="input-prefix"><span>@</span><input id="username" name="username" maxlength="25" required pattern="[A-Za-z0-9_]{3,25}" value="adityanayak"></div></label>
+          </div>
+          <label class="field"><span>About / Bio</span><textarea id="bio" name="bio" rows="4" maxlength="180">Building ideas, connecting people, and creating something amazing. 🚀</textarea><small id="bio-count">0 / 180 characters</small></label>
+          <div class="two-cols">
+            <label class="field"><span>Email (demo)</span><input id="email" type="email" autocomplete="email" maxlength="100" value="demo@example.com"></label>
+            <label class="field"><span>Phone (demo)</span><input id="phone" type="tel" autocomplete="tel" maxlength="25" placeholder="+91 98765 43210"></label>
+          </div>
+          <div class="two-cols">
+            <label class="field"><span>Presence</span><select id="presence"><option value="Available">Available</option><option value="Busy">Busy</option><option value="Away">Away</option><option value="Invisible">Invisible</option></select></label>
+            <label class="field"><span>Profile visibility</span><select id="visibility"><option value="Everyone">Everyone</option><option value="Contacts only">Contacts only</option><option value="Nobody">Nobody</option></select></label>
+          </div>
+          <div class="divider"></div>
+          <div class="section-heading"><div><p class="eyebrow">PREFERENCES</p><h3>Privacy & Appearance</h3></div></div>
+          <div class="setting"><div><strong>Show online status</strong><small>Demo preference only; not enforced on a server.</small></div><label class="switch"><input id="show-online" type="checkbox" checked><span></span></label></div>
+          <div class="setting"><div><strong>Read receipts</strong><small>Demo preference only; no messaging backend yet.</small></div><label class="switch"><input id="read-receipts" type="checkbox" checked><span></span></label></div>
+          <div class="actions"><button type="button" class="secondary" id="reset">Reset</button><button type="submit" class="primary">Save Changes</button></div>
+          <p id="feedback" class="feedback" role="status" aria-live="polite"></p>
+        </form>
+      </section>
+    </div>
+    <p class="demo-note">This page is a local browser prototype. Profile edits are saved only on this device, not to a real account. The displayed verification mark and counts are decorative demo data.</p>
+  </main>
+</div>
+<script src="./profile.js"></script>
+</body>
+</html>
