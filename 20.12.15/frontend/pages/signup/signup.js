@@ -18,14 +18,14 @@ async function prepareToken(){
 }
 form.addEventListener("submit",async e=>{
   e.preventDefault();
-  if(!form.checkValidity()){form.reportValidity();return}
-  const password=document.getElementById("password").value,confirm=document.getElementById("confirm").value;
+  error.textContent="";if(!form.checkValidity()){form.reportValidity();return}
+  const password=document.getElementById("password").value,confirm=document.getElementById("confirm").value;const name=document.getElementById("name").value.trim(),email=document.getElementById("email").value.trim();if(name.length<2){error.textContent="Name must have at least 2 characters.";return}
   if(password!==confirm){error.textContent="Passwords do not match.";return}
   if(!/[A-Za-z]/.test(password)||!/[0-9]/.test(password)){error.textContent="Password needs letters and numbers.";return}
   if(!csrfToken){error.textContent="Registration session unavailable. Reload the page.";return}
   button.disabled=true;error.textContent="Submitting registration...";
   try{
-    const response=await fetch(endpoint,{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify({name:document.getElementById("name").value,email:document.getElementById("email").value,password,csrf_token:csrfToken})});
+    const response=await fetch(endpoint,{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify({name,email,password,csrf_token:csrfToken})});
     const data=await response.json();
     error.textContent=data.message||"Registration request failed.";
     if(response.ok&&data.ok){form.reset();csrfToken="";await prepareToken()}
@@ -33,4 +33,4 @@ form.addEventListener("submit",async e=>{
   }catch(e){error.textContent="Cannot connect to registration API. Check PHP server and database configuration."}
   finally{if(csrfToken)button.disabled=false}
 });
-button.disabled=true;prepareToken();
+form.addEventListener("input",()=>{if(error.textContent!=="Submitting registration..."&&csrfToken)error.textContent=""});button.disabled=true;prepareToken();
