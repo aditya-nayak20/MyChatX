@@ -104,3 +104,8 @@ The Chats UI polls every five seconds while the tab is visible, uses `after_id` 
 - Message GET pagination includes per-user `is_starred` computed via `message_stars`; the chat star button now reflects the server state on load and toggles `star`/`unstar` with CSRF-protected requests.
 - The chat link button copies a URL containing `conversation_id` and `message_id`; current startup opens the conversation but does **not** scroll to or fetch the exact message. Clipboard access requires browser permission/secure context.
 - This phase does not add a migration. Requires previous migrations 001–010; no live PHP/MySQL/browser integration tests were run. Existing loaded star states may become stale across tabs until reloaded.
+
+## Phase 17: Message deep links and context jump
+- `GET backend/api/message-context.php?conversation_id=N&message_id=M` requires authentication, active membership and a visible target message. Returns a bounded window of up to 51 messages with IDs within target ±25, excluding per-user hidden messages. This is an ID-range window, not guaranteed to include 25 neighboring messages in a busy multi-conversation database.
+- Chat page recognizes `conversation_id` and `message_id` query parameters and loads/highlights the target. Search results now use the context endpoint if a message is not currently rendered. No server-side cross-device event synchronization has been implemented.
+- Context jump replaces currently rendered message history and may require scrolling or re-opening to recover the usual latest-message view. PHP/MySQL/browser integration testing remains outstanding. No new migration is needed beyond 001–010.
