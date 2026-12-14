@@ -208,7 +208,7 @@
     const row=document.createElement("p"),link=document.createElement("a");
     link.textContent=item.original_name+" ("+Math.ceil(Number(item.byte_size)/1024)+" KB)";
     link.href=base+"download-attachment.php?attachment_id="+encodeURIComponent(item.attachment_id);
-    row.append(link);if(["image/jpeg","image/png","image/webp"].includes(item.mime_type))renderImagePreview(item,row);panel.append(row);
+    row.append(link);if(["audio/webm","video/webm","audio/ogg","application/ogg","audio/mp4","audio/x-m4a"].includes(item.mime_type)){const play=document.createElement("button");play.type="button";play.textContent="Play voice";play.addEventListener("click",async()=>{play.disabled=true;try{const response=await fetch(link.href,{credentials:"same-origin"});if(!response.ok)throw Error("Audio unavailable");const blob=await response.blob();const url=URL.createObjectURL(blob);const audio=document.createElement("audio");audio.controls=true;audio.src=url;audio.onended=()=>{URL.revokeObjectURL(url)};row.append(audio);play.remove()}catch(e){play.disabled=false;status(e.message)}});row.append(play)}if(["image/jpeg","image/png","image/webp"].includes(item.mime_type))renderImagePreview(item,row);panel.append(row);
    }
    messages.parentNode.insertBefore(panel,messages);
   }catch(e){status("Unable to load files: "+e.message)}
@@ -255,9 +255,43 @@
    finally{button.disabled=false}
   });picker.click();
  }
+ let voiceRecorder=null,voiceStream=null,voiceChunks=[],voiceTimeout=null,voiceConversation=null;
+ function stopVoiceTracks(){if(voiceStream){voiceStream.getTracks().forEach(t=>t.stop());voiceStream=null}if(voiceTimeout){clearTimeout(voiceTimeout);voiceTimeout=null}}
+ async function recordVoice(){
+  if(voiceRecorder&&voiceRecorder.state==="recording"){voiceRecorder.stop();return}
+  if(!state.selected){status("Select a conversation first");return}
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia||typeof MediaRecorder==="undefined"){status("Voice recording requires HTTPS or localhost and a supported browser");return}
+  const supported=["audio/webm;codecs=opus","audio/webm","audio/ogg;codecs=opus","audio/mp4"].find(t=>MediaRecorder.isTypeSupported(t));
+  if(!supported){status("Browser voice recording format unsupported");return}
+  const button=document.getElementById("voice-record");button.disabled=true;
+  try{
+   voiceStream=await navigator.mediaDevices.getUserMedia({audio:true});
+   voiceChunks=[];voiceConversation=state.selected;
+   voiceRecorder=new MediaRecorder(voiceStream,{mimeType:supported});
+   voiceRecorder.ondataavailable=e=>{if(e.data.size)voiceChunks.push(e.data)};
+   voiceRecorder.onerror=()=>{stopVoiceTracks();button.textContent="🎙";status("Voice recording failed")};
+   voiceRecorder.onstop=async()=>{
+    stopVoiceTracks();button.textContent="🎙";button.disabled=false;
+    const blob=new Blob(voiceChunks,{type:supported.split(";")[0]});voiceChunks=[];
+    if(blob.size===0){status("Empty recording");return}
+    if(blob.size>5242880){status("Voice note exceeds 5 MB");return}
+    if(!window.confirm("Send this voice recording? Cancel to discard.")){status("Voice recording discarded");return}
+    const ext=blob.type==="audio/mp4"?"m4a":blob.type.includes("ogg")?"ogg":"webm";
+    const formData=new FormData();formData.append("conversation_id",String(voiceConversation));formData.append("csrf_token",state.csrf);formData.append("file",blob,"voice-"+Date.now()+"."+ext);
+    button.disabled=true;
+    try{
+     const response=await fetch(base+"upload-attachment.php",{method:"POST",credentials:"same-origin",body:formData});
+     const result=await response.json();if(!response.ok||!result.ok)throw Error(result.message||"Upload failed");
+     status("Voice message sent");if(state.selected===voiceConversation)await loadMessages("new");await loadConversations();
+    }catch(e){status("Voice upload failed: "+e.message)}finally{button.disabled=false}
+   };
+   voiceRecorder.start(1000);button.textContent="■";button.title="Stop voice recording";status("Recording voice… tap stop to review");
+   voiceTimeout=setTimeout(()=>{if(voiceRecorder&&voiceRecorder.state==="recording")voiceRecorder.stop()},60000);
+  }catch(e){stopVoiceTracks();button.disabled=false;status("Microphone unavailable: "+e.message)}
+ }
  function wire(){form.addEventListener("submit",send);$("search").addEventListener("input",drawList);document.querySelectorAll(".filter").forEach(b=>b.addEventListener("click",()=>{state.filter=b.dataset.filter;document.querySelectorAll(".filter").forEach(x=>{x.classList.toggle("selected",x===b);x.setAttribute("aria-pressed",String(x===b))});if(state.filter==="favorites")status("Favorites filter is not yet implemented");drawList()}));
- $("back").addEventListener("click",()=>app.classList.remove("chat-open"));$("compose").addEventListener("click",()=>location.href="../new-chat/index.html");$("floating-compose").addEventListener("click",()=>location.href="../new-chat/index.html");$("ai").addEventListener("click",()=>location.href="../ai-assistant/index.html");$("mobile-search").addEventListener("click",()=>$("search").focus());$("details-toggle").addEventListener("click",()=>$("details").classList.toggle("hidden"));$("close-details").addEventListener("click",()=>$("details").classList.add("hidden"));$("emoji").addEventListener("click",()=>{input.value+="😊";input.focus()});$("attach").addEventListener("click",chooseAttachment);$("locked").addEventListener("click",()=>status("Chat lock not implemented"));$("clear-chat").addEventListener("click",()=>status("Server-side deletion not implemented"));$("chat-search").addEventListener("click",searchInChat);const mediaLink=document.querySelector(".detail-row[href=\"../media/index.html\"]");if(mediaLink)mediaLink.addEventListener("click",e=>{e.preventDefault();showSharedFiles()});for(const id of ["audio-call","video-call","camera"])$(id).addEventListener("click",()=>status("Calls and camera are not implemented"));document.querySelectorAll("[data-later],[data-attachment]").forEach(b=>b.addEventListener("click",()=>status("This feature is not implemented")));document.addEventListener("keydown",e=>{if(e.key==="Escape")app.classList.remove("chat-open")});}
- wire();const disclaimer=document.querySelector(".disclaimer");if(disclaimer)disclaimer.textContent="Server-backed text and limited file sharing. No E2E encryption, calling, voice notes or video upload.";
+ $("back").addEventListener("click",()=>app.classList.remove("chat-open"));$("compose").addEventListener("click",()=>location.href="../new-chat/index.html");$("floating-compose").addEventListener("click",()=>location.href="../new-chat/index.html");$("ai").addEventListener("click",()=>location.href="../ai-assistant/index.html");$("mobile-search").addEventListener("click",()=>$("search").focus());$("details-toggle").addEventListener("click",()=>$("details").classList.toggle("hidden"));$("close-details").addEventListener("click",()=>$("details").classList.add("hidden"));$("emoji").addEventListener("click",()=>{input.value+="😊";input.focus()});$("attach").addEventListener("click",chooseAttachment);const voiceButton=document.createElement("button");voiceButton.type="button";voiceButton.id="voice-record";voiceButton.textContent="🎙";voiceButton.title="Record voice note (up to 60 seconds)";voiceButton.setAttribute("aria-label","Record or stop voice note");form.insertBefore(voiceButton,form.querySelector('[type="submit"]'));voiceButton.addEventListener("click",recordVoice);$("locked").addEventListener("click",()=>status("Chat lock not implemented"));$("clear-chat").addEventListener("click",()=>status("Server-side deletion not implemented"));$("chat-search").addEventListener("click",searchInChat);const mediaLink=document.querySelector(".detail-row[href=\"../media/index.html\"]");if(mediaLink)mediaLink.addEventListener("click",e=>{e.preventDefault();showSharedFiles()});for(const id of ["audio-call","video-call","camera"])$(id).addEventListener("click",()=>status("Calls and camera are not implemented"));document.querySelectorAll("[data-later],[data-attachment]").forEach(b=>b.addEventListener("click",()=>status("This feature is not implemented")));document.addEventListener("keydown",e=>{if(e.key==="Escape")app.classList.remove("chat-open")});}
+ wire();const disclaimer=document.querySelector(".disclaimer");if(disclaimer)disclaimer.textContent="Server-backed text and limited file sharing. No E2E encryption, calling or video upload. Voice notes require microphone permission.";
  try{const me=await request("auth.php?action=me");state.user=Number(me.user.id);const csrf=await request("auth.php?action=csrf");state.csrf=csrf.csrf_token;await loadConversations();await updateActivity();const requested=Number(new URLSearchParams(location.search).get("conversation_id"));if(requested){const c=state.conversations.find(c=>c.id===requested);if(c){setConversation(c);const messageId=Number(new URLSearchParams(location.search).get("message_id"));if(Number.isSafeInteger(messageId)&&messageId>0){const wait=async()=>{while(state.loading)await new Promise(resolve=>setTimeout(resolve,100));if(state.selected===requested)await jumpToMessage(requested,messageId)};wait()}}}startRealtime();state.poll=setInterval(async()=>{if(document.hidden||state.syncing)return;state.syncing=true;try{await loadConversations();if(state.selected){await loadMessages("new");await syncVisibleMessages();await refreshReceipts()}await updateActivity()}catch(e){status(e.message)}finally{state.syncing=false}},5000)}
  catch(e){list.replaceChildren();const p=document.createElement("p");p.textContent="Sign in to access server conversations. "+e.message;list.append(p);form.querySelector('[type="submit"]').disabled=true;status("Please sign in first");const a=document.createElement("a");a.href="../signin/index.html";a.textContent="Sign in";list.append(a)}
 })();
