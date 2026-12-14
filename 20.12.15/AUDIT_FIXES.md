@@ -37,6 +37,13 @@ This version is a copy of 20.12.14 with targeted frontend fixes. 20.12.14 remain
 - Communities mobile sidebar and tabs remain reachable with scrollable navigation.
 - Community creation, member/group entry and announcement submission validate form fields before updating local demo state.
 
+## Status and Notifications follow-up fixes
+- Status page now clearly labels photo/video stories as unavailable instead of implying they can be published.
+- Status viewer pause button exposes its toggle state to assistive technology, and the create form validates before submission.
+- Status mobile navigation and viewer controls use scrollable layout and larger touch targets.
+- Notification selection buttons expose selected state, and bulk action buttons disable when there is nothing to do.
+- Notification mobile navigation, filters and headers adapt to narrow screens.
+
 ## Remaining work
 - Most pages still need full visual/browser audits and should not be considered bug-free.
 - Cross-page shared layout/design tokens and global navigation need further consolidation.
