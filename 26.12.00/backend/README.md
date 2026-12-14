@@ -138,3 +138,7 @@ The Chats UI polls every five seconds while the tab is visible, uses `after_id` 
 - In an open chat, the **Media, links & docs** details link now opens a conversation-scoped list of shared files with authenticated download links.
 - The chat still displays attachment messages as a text placeholder. No inline thumbnails, voice/video upload, progress bar, resumable uploads, antivirus scan, or automatic cleanup.
 - **Deployment:** apply migration 011, configure PHP upload_max_filesize and post_max_size to allow 10 MiB, and ensure private_uploads is inaccessible by direct HTTP requests. Do not treat this feature as production-tested: no PHP/MySQL/browser integration tests were run.
+
+## Phase 24: Authenticated image preview (initial)
+- The Shared Files panel now provides an explicit **Preview image** action for JPEG, PNG and WebP attachments. It fetches the attachment using the authenticated download endpoint, verifies the response MIME type and size, and displays it in a dismissible overlay. Object URLs are revoked on dismissal.
+- Preview requires a valid signed-in session and Phase 22's `011_attachments.sql` migration. This is **not** an inline thumbnail inside message bubbles; it loads the image on demand. PDF and TXT remain download-only. No video, voice, upload progress or mobile-device runtime testing is included.
