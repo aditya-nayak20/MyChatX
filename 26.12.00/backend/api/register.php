@@ -1,6 +1,6 @@
 <?php
 declare(strict_types=1);
-// Phase 1 only: registration creates a PENDING user; no login or OTP is issued.
+// Registration creates a pending account and attempts email OTP delivery.
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
 header('X-Content-Type-Options: nosniff');
@@ -63,8 +63,10 @@ try {
     $hash = password_hash($password, PASSWORD_DEFAULT);
     $stmt = mychatx_db()->prepare("INSERT INTO users (full_name,email,password_hash,status) VALUES (?, ?, ?, 'pending')");
     $stmt->execute([$name,$email,$hash]);
+    require_once dirname(__DIR__) . '/core/verification.php';
+    $sent = verification_send(mychatx_db(), (int)mychatx_db()->lastInsertId(), $email);
     unset($_SESSION['register_csrf']);
-    reply(201, ['ok'=>true,'message'=>'Registration saved as pending. Email verification is not yet implemented; sign-in is unavailable.']);
+    reply(201, ['ok'=>true,'verification_email_sent'=>$sent,'message'=>$sent?'Registration saved. Check your email for the verification code.':'Registration saved as pending. Email delivery is unavailable; contact support or retry verification later.']);
 } catch (PDOException $e) {
     if ($e->getCode() === '23000') reply(409, ['ok'=>false,'message'=>'This email cannot be registered.']);
     error_log('MyChatX register DB error: ' . $e->getCode());
