@@ -53,3 +53,8 @@ The Chats UI polls every five seconds while the tab is visible, uses `after_id` 
 - `GET backend/api/message-status.php?conversation_id=N` returns member delivery/read cursors for a member of that conversation.
 - Chats UI acknowledges fetched messages while visible and shows `Sent`, `Delivered`, `Read` based on other members' cursor values. In group chats, delivered/read labels require **all active other members** to have advanced their cursor. This is a **client-fetch acknowledgement**, not a device-level push delivery guarantee, and is not WebSocket based. There is no E2EE.
 - **Important:** Status is a best-effort cursor-based prototype, not reliable WhatsApp-equivalent ticks. Integration tests and UI/browser checks have not been run. The previous frontend had a literal escaped newline in one code path; this phase replaces it with a normal line break.
+
+## Phase 8: WebSocket reconnect and migration corrections
+- Chat client now reconnects with capped exponential backoff, closes its WebSocket while the document is hidden, and reconnects when visible again. HTTP polling remains enabled as fallback. WebSocket server is still a database-polling invalidation prototype, not Redis pub/sub.
+- Migration 002 corrected: the original SQL repeated PRIMARY KEY(id) in conversations/messages and would fail on a fresh MySQL install. If migration 002 was already applied successfully using a manually corrected copy, do not re-run it.
+- The chat JS source had an accidental literal backslash-n outside a string; corrected in this phase. No runtime/browser tests were performed.
