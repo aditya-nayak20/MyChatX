@@ -91,6 +91,14 @@ This version is a copy of 20.12.14 with targeted frontend fixes. 20.12.14 remain
 - Call History Details clarifies fictional data and improves mobile filters, stats and navigation.
 - Real calls, signaling, WebRTC and cross-page call history sync remain unimplemented. Browser testing is pending.
 
+## New Chat and Media follow-up fixes
+- New Chat explicitly identifies fictional contacts; contact selection and favorite toggles now expose aria-pressed state.
+- New Chat opens the existing Chats demo page directly, avoiding an unnecessary delayed navigation; mobile navigation, filters and touch targets are improved.
+- Media explicitly describes fictional records and temporary local previews; item selection exposes aria-pressed state.
+- Media form checks native validity and requires a sender name of at least two characters; temporary uploads are limited to 30 items and existing 15 MB file-size cap.
+- Media checks that photo/video file extensions agree with their declared media type and disables Clear Demo when no temporary uploads remain; this is UI validation, not security-grade file verification.
+- Media mobile navigation, toolbars and action buttons are improved. Real chat/media backend sync and browser testing remain pending.
+
 ## Remaining work
 - Most pages still need full visual/browser audits and should not be considered bug-free.
 - Cross-page shared layout/design tokens and global navigation need further consolidation.
