@@ -20,7 +20,34 @@
   bar.replaceChildren();const label=document.createElement("span");label.style.flex="1";label.textContent="Reply to #"+state.replyTo.id+": "+state.replyTo.body.slice(0,100);
   const cancel=document.createElement("button");cancel.type="button";cancel.textContent="✕";cancel.setAttribute("aria-label","Cancel reply");cancel.addEventListener("click",()=>{state.replyTo=null;renderReplyBar()});bar.append(label,cancel);
  }
- function bubble(m){const div=document.createElement("div");div.className="bubble "+(Number(m.sender_id)===state.user?"out":"in");div.textContent=m.deleted_for_everyone_at?"This message was deleted":m.body;div.dataset.messageId=String(m.id);if(!m.deleted_for_everyone_at&&m.reply_to_message_id){const quote=document.createElement("small");quote.style.cssText="display:block;opacity:.7;border-left:2px solid currentColor;padding-left:6px";quote.textContent="↪ Reply to #"+m.reply_to_message_id;div.prepend(quote)}if(!m.deleted_for_everyone_at){const replyButton=document.createElement("button");replyButton.type="button";replyButton.textContent="↩";replyButton.title="Reply to message";replyButton.setAttribute("aria-label","Reply to message");replyButton.style.cssText="margin-left:8px;cursor:pointer";replyButton.addEventListener("click",()=>{state.replyTo={id:Number(m.id),body:m.body};renderReplyBar();input.focus()});div.append(replyButton);
+ async function refreshReactions(conversationId){
+  if(!conversationId||conversationId!==state.selected)return;
+  const ids=[...messages.querySelectorAll("[data-message-id]")].slice(-100).map(n=>Number(n.dataset.messageId)).filter(n=>Number.isSafeInteger(n)&&n>0);
+  if(!ids.length)return;
+  try{
+   const data=await request("message-reactions.php?conversation_id="+encodeURIComponent(conversationId)+"&ids="+encodeURIComponent(ids.join(",")));
+   if(conversationId!==state.selected)return;
+   const groups=new Map();
+   for(const reaction of data.reactions){const id=Number(reaction.message_id);if(!groups.has(id))groups.set(id,[]);groups.get(id).push(reaction)}
+   for(const id of ids){
+    const node=messages.querySelector('[data-message-id="'+id+'"]');if(!node)continue;
+    let bar=node.querySelector(".reaction-summary");if(!bar){bar=document.createElement("div");bar.className="reaction-summary";bar.style.cssText="display:flex;gap:4px;flex-wrap:wrap;margin-top:5px";node.append(bar)}
+    const signature=JSON.stringify(groups.get(id)||[]);if(bar.dataset.signature===signature)continue;bar.dataset.signature=signature;bar.replaceChildren();
+    for(const item of groups.get(id)||[]){
+     const chip=document.createElement("button");chip.type="button";chip.textContent=item.emoji+" "+item.total;chip.title=Number(item.mine)?"Remove your reaction":"React with "+item.emoji;
+     chip.style.cssText="border-radius:14px;padding:2px 7px;cursor:pointer;"+(Number(item.mine)?"background:#cce5ff;":"");
+     chip.addEventListener("click",()=>setReaction(id,Number(item.mine)?"":item.emoji));bar.append(chip)
+    }
+   }
+  }catch(_e){/* Reaction API may not be migrated yet. */}
+ }
+ async function setReaction(messageId,emoji){
+  try{
+   await request("message-reactions.php",{method:"POST",body:JSON.stringify({message_id:messageId,emoji,csrf_token:state.csrf})});
+   await refreshReactions(state.selected);
+  }catch(e){status("Reaction failed: "+e.message)}
+ }
+ function bubble(m){const div=document.createElement("div");div.className="bubble "+(Number(m.sender_id)===state.user?"out":"in");div.textContent=m.deleted_for_everyone_at?"This message was deleted":m.body;div.dataset.messageId=String(m.id);if(!m.deleted_for_everyone_at&&m.reply_to_message_id){const quote=document.createElement("small");quote.style.cssText="display:block;opacity:.7;border-left:2px solid currentColor;padding-left:6px";quote.textContent="↪ Reply to #"+m.reply_to_message_id;div.prepend(quote)}if(!m.deleted_for_everyone_at){const replyButton=document.createElement("button");replyButton.type="button";replyButton.textContent="↩";replyButton.title="Reply to message";replyButton.setAttribute("aria-label","Reply to message");replyButton.style.cssText="margin-left:8px;cursor:pointer";replyButton.addEventListener("click",()=>{state.replyTo={id:Number(m.id),body:m.body};renderReplyBar();input.focus()});div.append(replyButton);const react=document.createElement("button");react.type="button";react.textContent="☺";react.title="React to message";react.setAttribute("aria-label","React to message");react.addEventListener("click",()=>{const emoji=window.prompt("React: 👍 ❤️ 😂 😮 😢 🙏 (leave blank to remove)","👍");if(emoji===null)return;if(!["","👍","❤️","😂","😮","😢","🙏"].includes(emoji)){status("Choose a supported reaction");return}setReaction(Number(m.id),emoji)});div.append(react);
  if(Number(m.sender_id)===state.user){
   const edit=document.createElement("button");edit.type="button";edit.textContent="✎";edit.title="Edit message (15 minutes)";edit.setAttribute("aria-label","Edit message");edit.addEventListener("click",async()=>{
    const body=window.prompt("Edit your message:",m.body);if(body===null||body.trim()===m.body)return;
@@ -60,7 +87,7 @@
     const signature=JSON.stringify([fresh.body,fresh.edited_at,fresh.deleted_for_everyone_at,Number(fresh.is_starred)]);
     if(old!==signature){const replacement=bubble(fresh);replacement.dataset.syncSignature=signature;node.replaceWith(replacement)}
    }
-   hydrateVoiceBubbles(conversationId);hydrateVideoBubbles(conversationId);
+   hydrateVoiceBubbles(conversationId);hydrateVideoBubbles(conversationId);refreshReactions(conversationId);
   }catch(_error){/* Polling fallback: retain rendered messages if sync unavailable. */}
  }
  async function loadMessages(mode="new"){
@@ -78,7 +105,7 @@
    else {messages.append(fragment);if(mode==="initial"){state.hasOlder=d.has_more;messages.scrollTop=messages.scrollHeight}else if(atBottom&&inserted)messages.scrollTop=messages.scrollHeight}
    if(mode==="initial"&&!d.messages.length){const p=document.createElement("p");p.className="empty-chat";p.textContent="No messages yet. Send the first message.";messages.append(p)}
    if(inserted){const empty=messages.querySelector(".empty-chat");if(empty)empty.remove()}
-   if(d.messages.length&&document.visibilityState==="visible"){const last=Number(d.messages[d.messages.length-1].id);acknowledgeDelivery(id,last);if(mode!=="older"&&app.classList.contains("chat-open"))markRead(id,last)}if(mode==="initial"||inserted){refreshReceipts();hydrateVoiceBubbles(id);hydrateVideoBubbles(id)}
+   if(d.messages.length&&document.visibilityState==="visible"){const last=Number(d.messages[d.messages.length-1].id);acknowledgeDelivery(id,last);if(mode!=="older"&&app.classList.contains("chat-open"))markRead(id,last)}if(mode==="initial"||inserted){refreshReceipts();hydrateVoiceBubbles(id);hydrateVideoBubbles(id);refreshReactions(id)}
   }catch(e){status(e.message)}finally{state.loading=false}
  }
  messages.addEventListener("scroll",()=>{if(messages.scrollTop<60&&state.hasOlder&&!state.loading)loadMessages("older")});
@@ -142,7 +169,7 @@
     ws.addEventListener("message",async e=>{
      let event;try{event=JSON.parse(e.data)}catch(_){return}
      if(event.type!=="conversations_changed"||!Array.isArray(event.conversation_ids))return;
-     try{await loadConversations();if(state.selected&&event.conversation_ids.includes(state.selected)){await loadMessages("new");await syncVisibleMessages();await refreshReceipts()}}catch(_){}
+     try{await loadConversations();if(state.selected&&event.conversation_ids.includes(state.selected)){await loadMessages("new");await syncVisibleMessages();await refreshReactions(state.selected);await refreshReceipts()}}catch(_){}
     });
     ws.addEventListener("close",()=>{if(socket===ws)socket=null;schedule()});
     ws.addEventListener("error",()=>ws.close());
