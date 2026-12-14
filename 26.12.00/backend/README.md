@@ -1,5 +1,32 @@
-# MyChatX Backend
-Procedural Core PHP + PDO/MySQL. Phase 1 registration is available at `backend/api/register.php` (GET CSRF, POST JSON registration).
-Create a MySQL database `mychatx`, run `database/migrations/001_auth_users.sql`, and configure environment variables `MYCHATX_DB_HOST`, `MYCHATX_DB_PORT`, `MYCHATX_DB_NAME`, `MYCHATX_DB_USER`, `MYCHATX_DB_PASSWORD`.
-Run via a local Apache/PHP server serving the project root. The signup page fetches `../../../backend/api/register.php` on the same origin. Do not open the HTML with `file://`.
-This first phase stores registrations as `pending`; no OTP or login exists yet. The session attempt limit is not a substitute for IP-based or distributed rate limiting. Production deployment requires HTTPS, verification, stronger abuse protections and security testing.
+# MyChatX 26.12.00 Backend — Phase 2 Foundation
+
+**Status:** APIs implemented in source; not deployed or integration-tested. PHP 8.3+, PDO MySQL, procedural Core PHP.
+
+## Setup
+1. Create database `mychatx` in MySQL.
+2. Run `database/migrations/001_auth_users.sql` then `database/migrations/002_messaging.sql`.
+3. Configure environment variables `MYCHATX_DB_HOST`, `MYCHATX_DB_PORT`, `MYCHATX_DB_NAME`, `MYCHATX_DB_USER`, `MYCHATX_DB_PASSWORD` in Apache/PHP; do not commit credentials.
+4. Serve the repository from Apache on localhost or HTTPS. Never use `file://`.
+5. For testing sign-in, an **active and verified** user must exist. Registration currently creates **pending** accounts. No email OTP is issued; do not activate real users without a verified flow.
+
+## Endpoints
+- `GET backend/api/register.php` → registration CSRF; `POST` → pending user registration (separate `mychatx_reg` session).
+- `GET backend/api/auth.php?action=csrf` → CSRF token for auth and messaging mutations.
+- `POST backend/api/auth.php?action=login` → session login; active accounts only.
+- `GET backend/api/auth.php?action=me` → current active user.
+- `POST backend/api/auth.php?action=logout` → clear session.
+- `GET backend/api/conversations.php` → current user's conversations.
+- `POST backend/api/conversations.php` → create direct/group conversation; body: `{"type":"direct","member_ids":[2],"csrf_token":"..."}`. Group requires at least three distinct members including creator.
+- `GET backend/api/messages.php?conversation_id=1&before_id=100` → up to 50 messages, newest page first internally, returned in ascending order.
+- `POST backend/api/messages.php?conversation_id=1` → send text; body `{"body":"Hello","csrf_token":"..."}`.
+
+Mutations require JSON, same-origin and CSRF token (in JSON or `X-CSRF-Token` header). Sessions use HttpOnly and SameSite Strict cookies. HTTPS is required except local loopback. Queries use prepared PDO statements. Message APIs check conversation membership.
+
+## Critical limitations / next work
+- **No production launch**: endpoints have not yet been exercised against a running MySQL instance or tested in browsers.
+- Signup remains pending; OTP verification, password reset, email sending, login UI wiring, global IP rate limiting and brute-force protection remain to be implemented.
+- Sessions are PHP-native; add session storage hardening, rotation policy, audit logging, logout-all and session revocation before production.
+- Conversation creation currently allows duplicate direct conversations; add a canonical direct pair constraint and transactional uniqueness strategy.
+- Messages are plain text in the database, **not end-to-end encrypted**. No real-time push/WebSockets, delivery receipts, media uploads or attachments.
+- Groups, channels, communities, calls, AI, notifications, linked devices and passkeys need separate backend modules and tests.
+- Apply migrations only after backing up your database; review SQL and permissions for your environment.
