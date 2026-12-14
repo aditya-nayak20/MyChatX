@@ -53,7 +53,8 @@ $password = $payload['password'] ?? null;
 if (!is_string($name) || !is_string($email) || !is_string($password)) reply(422, ['ok'=>false,'message'=>'Invalid fields']);
 $name = trim($name);
 $email = strtolower(trim($email));
-if (strlen($name) > 360 || mb_strlen($name) < 2 || mb_strlen($name) > 120 || !filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 254 || strlen($password) < 12 || strlen($password) > 1024) {
+$nameLength = function_exists('mb_strlen') ? mb_strlen($name, 'UTF-8') : strlen($name);
+if (strlen($name) > 360 || $nameLength < 2 || $nameLength > 120 || !filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 254 || strlen($password) < 12 || strlen($password) > 1024) {
     reply(422, ['ok'=>false,'message'=>'Check name, email and password (minimum 12 characters)']);
 }
 if (!preg_match('/[A-Za-z]/', $password) || !preg_match('/[0-9]/', $password)) reply(422, ['ok'=>false,'message'=>'Password needs letters and numbers']);
