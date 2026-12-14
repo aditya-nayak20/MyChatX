@@ -92,11 +92,11 @@
  }
  if(actionButtons.length){
   const menu=document.createElement("div");menu.className="message-action-menu";menu.hidden=true;
-  menu.style.cssText="display:flex;flex-wrap:wrap;gap:5px;padding:6px;margin:5px 0;border:1px solid #d8e3f3;border-radius:10px;background:#f7faff";
+  menu.style.cssText="display:none;flex-wrap:wrap;gap:5px;padding:6px;margin:5px 0;border:1px solid #d8e3f3;border-radius:10px;background:#f7faff";
   for(const button of actionButtons){button.style.cssText="padding:5px 8px;border:1px solid #d8e3f3;border-radius:7px;background:#fff;cursor:pointer";menu.append(button)}
   const toggle=document.createElement("button");toggle.type="button";toggle.textContent="⋯";toggle.title="Message actions";toggle.setAttribute("aria-label","Message actions");toggle.setAttribute("aria-expanded","false");
-  toggle.addEventListener("click",()=>{const open=menu.hidden;messages.querySelectorAll(".message-action-menu").forEach(other=>{other.hidden=true;const t=other.parentElement.querySelector('[aria-label="Message actions"]');if(t)t.setAttribute("aria-expanded","false")});menu.hidden=!open;toggle.setAttribute("aria-expanded",String(open))});
-  menu.addEventListener("click",e=>{if(e.target.closest("button")){menu.hidden=true;toggle.setAttribute("aria-expanded","false")}});
+  toggle.addEventListener("click",()=>{const open=menu.hidden;messages.querySelectorAll(".message-action-menu").forEach(other=>{other.hidden=true;other.style.display="none";const t=other.parentElement.querySelector('[aria-label="Message actions"]');if(t)t.setAttribute("aria-expanded","false")});menu.hidden=!open;menu.style.display=open?"flex":"none";toggle.setAttribute("aria-expanded",String(open))});
+  menu.addEventListener("click",e=>{if(e.target.closest("button")){menu.hidden=true;menu.style.display="none";toggle.setAttribute("aria-expanded","false")}});
   div.append(toggle,menu);
  }
  const t=document.createElement("time");t.textContent=(m.created_at||"")+(m.edited_at?" · edited":"");div.append(t);if(Number(m.sender_id)===state.user){const receipt=document.createElement("small");receipt.dataset.sentId=String(m.id);receipt.textContent=receiptLabel(Number(m.id));receipt.style.marginLeft="8px";div.append(receipt)}return div}
