@@ -4,7 +4,7 @@
 
 ## Setup
 1. Create database `mychatx` in MySQL.
-2. Run `database/migrations/001_auth_users.sql` then `database/migrations/002_messaging.sql`, then `database/migrations/003_email_verification.sql`, then `database/migrations/004_presence_typing.sql`, then `database/migrations/005_read_receipts.sql`.
+2. Run `database/migrations/001_auth_users.sql` then `database/migrations/002_messaging.sql`, then `database/migrations/003_email_verification.sql`, then `database/migrations/004_presence_typing.sql`, then `database/migrations/005_read_receipts.sql`, then `database/migrations/006_delivery_receipts.sql`.
 3. Configure environment variables `MYCHATX_DB_HOST`, `MYCHATX_DB_PORT`, `MYCHATX_DB_NAME`, `MYCHATX_DB_USER`, `MYCHATX_DB_PASSWORD` in Apache/PHP; do not commit credentials.
 4. Serve the repository from Apache on localhost or HTTPS. Never use `file://`.
 5. Set `MYCHATX_MAIL_FROM` to a valid sender address and `MYCHATX_OTP_PEPPER` to a securely generated random secret (at least 32 characters). Configure a working mail transport for PHP `mail()` (Windows XAMPP does not normally send mail without SMTP configuration). Keep the pepper secret and stable; rotating it invalidates outstanding codes.\n6. Registration creates **pending** accounts and attempts email delivery. Verify before login. No automatic sign-in occurs.
@@ -46,3 +46,10 @@ The Chats UI polls every five seconds while the tab is visible, uses `after_id` 
 - `POST backend/api/read-receipts.php?conversation_id=N` with JSON `{"message_id":123,"csrf_token":"..."}` advances only the authenticated member's read cursor after verifying the message belongs to the conversation.
 - Chats UI displays unread badges, filters unread chats, and acknowledges fetched messages when the chat is visible. This is **read cursor tracking**, not transport delivery acknowledgement or verified display/read of every individual message. It does not implement blue ticks or E2EE.
 - Run migration 005 only once; it uses ALTER TABLE and is not idempotent. Back up before applying. No database/browser integration test has been performed.
+
+## Phase 6: Delivery acknowledgements and message status
+- Apply `database/migrations/006_delivery_receipts.sql` **once** after migration 005 (non-idempotent ALTER TABLE).
+- `POST backend/api/delivery-receipts.php?conversation_id=N` accepts JSON `{"message_id":123,"csrf_token":"..."}`. Only authenticated conversation members can advance their own delivery cursor, and the message must belong to the conversation.
+- `GET backend/api/message-status.php?conversation_id=N` returns member delivery/read cursors for a member of that conversation.
+- Chats UI acknowledges fetched messages while visible and shows `Sent`, `Delivered`, `Read` based on other members' cursor values. In group chats, delivered/read labels require **all active other members** to have advanced their cursor. This is a **client-fetch acknowledgement**, not a device-level push delivery guarantee, and is not WebSocket based. There is no E2EE.
+- **Important:** Status is a best-effort cursor-based prototype, not reliable WhatsApp-equivalent ticks. Integration tests and UI/browser checks have not been run. The previous frontend had a literal escaped newline in one code path; this phase replaces it with a normal line break.
