@@ -42,6 +42,26 @@
  const remove=document.createElement("button");remove.type="button";remove.textContent="🗑";remove.title="Delete message";remove.setAttribute("aria-label","Delete message");remove.addEventListener("click",async()=>{const everyone=Number(m.sender_id)===state.user&&window.confirm("OK: Delete for everyone (within 60 minutes). Cancel: Delete for me.");const scope=everyone?"everyone":"me";if(!window.confirm("Confirm delete "+scope+"?"))return;try{await request("delete-message.php",{method:"POST",body:JSON.stringify({message_id:Number(m.id),scope,csrf_token:state.csrf})});if(scope==="me"){div.remove();state.rendered.delete(String(m.id))}else{m.deleted_for_everyone_at=new Date().toISOString();div.replaceChildren();div.textContent="This message was deleted"}status("Message deleted")}catch(e){status(e.message)}});div.append(remove);
  }
  const t=document.createElement("time");t.textContent=(m.created_at||"")+(m.edited_at?" · edited":"");div.append(t);if(Number(m.sender_id)===state.user){const receipt=document.createElement("small");receipt.dataset.sentId=String(m.id);receipt.textContent=receiptLabel(Number(m.id));receipt.style.marginLeft="8px";div.append(receipt)}return div}
+ async function syncVisibleMessages(){
+  if(!state.selected||state.loading||document.hidden)return;
+  const conversationId=state.selected;
+  const nodes=[...messages.querySelectorAll("[data-message-id]")].slice(-100);
+  const ids=nodes.map(n=>Number(n.dataset.messageId)).filter(n=>Number.isSafeInteger(n)&&n>0);
+  if(!ids.length)return;
+  try{
+   const data=await request("message-sync.php?conversation_id="+encodeURIComponent(conversationId)+"&ids="+encodeURIComponent(ids.join(",")));
+   if(conversationId!==state.selected||state.loading)return;
+   const current=new Map(data.messages.map(m=>[Number(m.id),m]));
+   for(const node of nodes){
+    if(!node.isConnected)continue;
+    const id=Number(node.dataset.messageId),fresh=current.get(id);
+    if(!fresh){node.remove();state.rendered.delete(String(id));continue}
+    const old=node.dataset.syncSignature;
+    const signature=JSON.stringify([fresh.body,fresh.edited_at,fresh.deleted_for_everyone_at,Number(fresh.is_starred)]);
+    if(old!==signature){const replacement=bubble(fresh);replacement.dataset.syncSignature=signature;node.replaceWith(replacement)}
+   }
+  }catch(_error){/* Polling fallback: retain rendered messages if sync unavailable. */}
+ }
  async function loadMessages(mode="new"){
   if(!state.selected||state.loading)return;state.loading=true;
   const id=state.selected;let path="messages.php?conversation_id="+encodeURIComponent(id);
@@ -52,7 +72,7 @@
    const d=await request(path);if(id!==state.selected)return;
    if(mode==="initial")messages.replaceChildren();
    const fragment=document.createDocumentFragment();let inserted=0;
-   for(const m of d.messages){const key=String(m.id);if(state.rendered.has(key))continue;state.rendered.add(key);fragment.append(bubble(m));inserted++;const mid=Number(m.id);state.oldest=state.oldest===null?mid:Math.min(state.oldest,mid);state.newest=state.newest===null?mid:Math.max(state.newest,mid)}
+   for(const m of d.messages){const key=String(m.id);if(state.rendered.has(key))continue;state.rendered.add(key);{const node=bubble(m);node.dataset.syncSignature=JSON.stringify([m.body,m.edited_at,m.deleted_for_everyone_at,Number(m.is_starred)]);fragment.append(node)}inserted++;const mid=Number(m.id);state.oldest=state.oldest===null?mid:Math.min(state.oldest,mid);state.newest=state.newest===null?mid:Math.max(state.newest,mid)}
    if(mode==="older"){messages.prepend(fragment);messages.scrollTop=previousTop+(messages.scrollHeight-previousHeight);state.hasOlder=d.has_more}
    else {messages.append(fragment);if(mode==="initial"){state.hasOlder=d.has_more;messages.scrollTop=messages.scrollHeight}else if(atBottom&&inserted)messages.scrollTop=messages.scrollHeight}
    if(mode==="initial"&&!d.messages.length){const p=document.createElement("p");p.className="empty-chat";p.textContent="No messages yet. Send the first message.";messages.append(p)}
@@ -121,7 +141,7 @@
     ws.addEventListener("message",async e=>{
      let event;try{event=JSON.parse(e.data)}catch(_){return}
      if(event.type!=="conversations_changed"||!Array.isArray(event.conversation_ids))return;
-     try{await loadConversations();if(state.selected&&event.conversation_ids.includes(state.selected)){await loadMessages("new");await refreshReceipts()}}catch(_){}
+     try{await loadConversations();if(state.selected&&event.conversation_ids.includes(state.selected)){await loadMessages("new");await syncVisibleMessages();await refreshReceipts()}}catch(_){}
     });
     ws.addEventListener("close",()=>{if(socket===ws)socket=null;schedule()});
     ws.addEventListener("error",()=>ws.close());
@@ -163,7 +183,7 @@
    const found=data.messages.some(m=>Number(m.id)===messageId);
    if(!found){status("Message not available");return}
    messages.replaceChildren();state.rendered=new Set();state.oldest=null;state.newest=null;
-   for(const m of data.messages){state.rendered.add(String(m.id));messages.append(bubble(m));const id=Number(m.id);state.oldest=state.oldest===null?id:Math.min(state.oldest,id);state.newest=state.newest===null?id:Math.max(state.newest,id)}
+   for(const m of data.messages){state.rendered.add(String(m.id));{const node=bubble(m);node.dataset.syncSignature=JSON.stringify([m.body,m.edited_at,m.deleted_for_everyone_at,Number(m.is_starred)]);messages.append(node)}const id=Number(m.id);state.oldest=state.oldest===null?id:Math.min(state.oldest,id);state.newest=state.newest===null?id:Math.max(state.newest,id)}
    state.hasOlder=state.oldest>1;
    const node=messages.querySelector('[data-message-id="'+messageId+'"]');
    if(node){node.scrollIntoView({block:"center"});node.style.outline="2px solid #1685f8";setTimeout(()=>{if(node.isConnected)node.style.outline=""},2500)}
