@@ -22,6 +22,14 @@ This version is a copy of 20.12.14 with targeted frontend fixes. 20.12.14 remain
 - Contacts mobile navigation and filters scroll on narrow screens, with improved touch targets.
 - Contacts form now invokes native HTML validation, including email validity, before saving browser-local data.
 
+## Calls and Groups follow-up fixes
+- Calls navigation no longer blocks Groups and Settings pages that already exist.
+- New Call and Start a Call navigate to Contacts instead of silently choosing the first sample person.
+- Calls mobile navigation shows all links, and call rows wrap rather than overflow on narrow devices.
+- Groups navigation no longer blocks existing Channels and Settings pages.
+- Group Add Member control is disabled for non-admin sample groups and validates form fields.
+- Groups mobile navigation and tabs remain reachable on small screens.
+
 ## Remaining work
 - Most pages still need full visual/browser audits and should not be considered bug-free.
 - Cross-page shared layout/design tokens and global navigation need further consolidation.
