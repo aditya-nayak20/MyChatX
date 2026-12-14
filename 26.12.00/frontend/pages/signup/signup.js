@@ -28,7 +28,7 @@ form.addEventListener("submit",async e=>{
     const response=await fetch(endpoint,{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify({name,email,password,csrf_token:csrfToken})});
     const data=await response.json();
     error.textContent=data.message||"Registration request failed.";
-    if(response.ok&&data.ok){form.reset();csrfToken="";await prepareToken()}
+    if(response.ok&&data.ok){form.reset();csrfToken="";if(data.verification_email_sent){window.location.assign("../otp/index.html?email="+encodeURIComponent(email));return;}await prepareToken()}
     else if(response.status===403){csrfToken="";await prepareToken();error.textContent=data.message||"Session expired. Try again."}
   }catch(e){error.textContent="Cannot connect to registration API. Check PHP server and database configuration."}
   finally{if(csrfToken)button.disabled=false}
