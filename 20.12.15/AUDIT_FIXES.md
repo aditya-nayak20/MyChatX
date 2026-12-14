@@ -30,6 +30,13 @@ This version is a copy of 20.12.14 with targeted frontend fixes. 20.12.14 remain
 - Group Add Member control is disabled for non-admin sample groups and validates form fields.
 - Groups mobile navigation and tabs remain reachable on small screens.
 
+## Channels and Communities follow-up fixes
+- Channels mobile sidebar navigation remains reachable, with larger touch targets and narrow-screen layout adjustments.
+- Channel update likes expose toggle state to assistive technology.
+- Channel creation and publishing use native HTML form validity checks.
+- Communities mobile sidebar and tabs remain reachable with scrollable navigation.
+- Community creation, member/group entry and announcement submission validate form fields before updating local demo state.
+
 ## Remaining work
 - Most pages still need full visual/browser audits and should not be considered bug-free.
 - Cross-page shared layout/design tokens and global navigation need further consolidation.
