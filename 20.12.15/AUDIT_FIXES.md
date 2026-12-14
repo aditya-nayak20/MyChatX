@@ -83,6 +83,14 @@ This version is a copy of 20.12.14 with targeted frontend fixes. 20.12.14 remain
 - Channel Details disables create, new-update and add-person controls at their respective demo limits, with narrow-screen navigation and touch-target improvements.
 - Both pages clarify their browser-only demo behavior; real shared group/channel backend integration and browser testing remain pending.
 
+## Call Screen and Call History Details follow-up fixes
+- Call Screen fixes a real logic bug: accepting an incoming demo call now starts the simulated active call and timer, instead of being rejected by begin().
+- Call Screen invalidates pending camera-permission requests when a call ends or camera stops, preventing a stale local preview from appearing afterward.
+- Call Screen call-status updates are announced to assistive technology; mobile call controls and navigation have larger touch targets.
+- Call History Details marks the selected record with aria-pressed, tolerates missing phone strings in stored sample records, and disables Add/Clear buttons when not applicable.
+- Call History Details clarifies fictional data and improves mobile filters, stats and navigation.
+- Real calls, signaling, WebRTC and cross-page call history sync remain unimplemented. Browser testing is pending.
+
 ## Remaining work
 - Most pages still need full visual/browser audits and should not be considered bug-free.
 - Cross-page shared layout/design tokens and global navigation need further consolidation.
