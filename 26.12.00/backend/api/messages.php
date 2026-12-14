@@ -13,11 +13,11 @@ try{
   $after=$afterRaw===null?null:filter_var($afterRaw,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);
   if($before===false||$after===false)api_reply(422,['ok'=>false,'message'=>'Invalid message cursor']);
   if($after!==null){
-   $s=$db->prepare('SELECT m.id,m.sender_id,m.body,m.created_at,m.reply_to_message_id,m.edited_at,m.deleted_for_everyone_at FROM messages m LEFT JOIN message_hidden_for_users h ON h.message_id=m.id AND h.user_id=? WHERE h.message_id IS NULL AND m.conversation_id=? AND m.id id>? ORDER BY id ASC LIMIT 51');
+   $s=$db->prepare('SELECT m.id,m.sender_id,m.body,m.created_at,m.reply_to_message_id,m.edited_at,m.deleted_for_everyone_at FROM messages m LEFT JOIN message_hidden_for_users h ON h.message_id=m.id AND h.user_id=? WHERE h.message_id IS NULL AND m.conversation_id=? AND m.id>? ORDER BY m.id ASC LIMIT 51');
    $s->execute([$user,$id,$after]);$rows=$s->fetchAll();$more=count($rows)>50;$rows=array_slice($rows,0,50);
    api_reply(200,['ok'=>true,'messages'=>$rows,'has_more'=>$more,'direction'=>'after']);
   }
-  $s=$db->prepare('SELECT m.id,m.sender_id,m.body,m.created_at,m.reply_to_message_id,m.edited_at,m.deleted_for_everyone_at FROM messages m LEFT JOIN message_hidden_for_users h ON h.message_id=m.id AND h.user_id=? WHERE h.message_id IS NULL AND m.conversation_id=? AND m.id id<? ORDER BY id DESC LIMIT 51');
+  $s=$db->prepare('SELECT m.id,m.sender_id,m.body,m.created_at,m.reply_to_message_id,m.edited_at,m.deleted_for_everyone_at FROM messages m LEFT JOIN message_hidden_for_users h ON h.message_id=m.id AND h.user_id=? WHERE h.message_id IS NULL AND m.conversation_id=? AND m.id<? ORDER BY m.id DESC LIMIT 51');
   $s->execute([$user,$id,$before?:PHP_INT_MAX]);$rows=$s->fetchAll();$more=count($rows)>50;$rows=array_reverse(array_slice($rows,0,50));
   api_reply(200,['ok'=>true,'messages'=>$rows,'has_more'=>$more,'direction'=>'before']);
  }
