@@ -51,6 +51,15 @@ This version is a copy of 20.12.14 with targeted frontend fixes. 20.12.14 remain
 - Both auth pages improve keyboard focus, narrow-screen spacing, and small-screen layout.
 - Sign-in backend and email verification remain unimplemented; no real browser validation was performed.
 
+## Passkey Login and Linked Devices follow-up fixes
+- Passkey actions are explicitly labeled as previews; no WebAuthn credential request or real sign-in is performed.
+- Passkey identifier is required, associated with status feedback, and its keyboard Enter behavior is handled explicitly.
+- Passkey page gets narrower-screen layout and touch-target improvements.
+- Linked Devices navigation is labeled; demo logout controls get device-specific accessible names.
+- Linked Devices Expire, Logout All, and Add Demo controls disable when their actions are not applicable.
+- Linked Devices layout handles narrow screens, wrapping device rows and larger touch targets.
+- Real passkey authentication and device pairing/session revocation remain backend work; browser testing is still pending.
+
 ## Remaining work
 - Most pages still need full visual/browser audits and should not be considered bug-free.
 - Cross-page shared layout/design tokens and global navigation need further consolidation.
