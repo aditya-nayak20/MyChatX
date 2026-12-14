@@ -69,6 +69,22 @@
    await refreshReactions(state.selected);
   }catch(e){status("Reaction failed: "+e.message)}
  }
+ async function refreshPinnedMessages(conversationId){
+  if(!conversationId||conversationId!==state.selected)return;
+  try{
+   const data=await request("pinned-messages.php?conversation_id="+encodeURIComponent(conversationId));
+   if(conversationId!==state.selected)return;
+   let panel=document.getElementById("mychatx-pinned-messages");
+   if(!data.pins.length){if(panel)panel.remove();return}
+   if(!panel){panel=document.createElement("section");panel.id="mychatx-pinned-messages";panel.setAttribute("aria-label","Pinned messages");panel.style.cssText="padding:8px 12px;background:#eaf3ff;border-bottom:1px solid #b6d3f8;display:flex;flex-wrap:wrap;gap:8px";messages.parentNode.insertBefore(panel,messages)}
+   panel.replaceChildren();
+   for(const pin of data.pins){
+    const button=document.createElement("button");button.type="button";button.textContent="📌 "+String(pin.body).slice(0,75);button.title="Jump to pinned message #"+pin.message_id;
+    button.style.cssText="border:1px solid #b6d3f8;border-radius:9px;padding:5px 8px;background:#fff;cursor:pointer;max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap";
+    button.addEventListener("click",()=>jumpToMessage(conversationId,Number(pin.message_id)));panel.append(button)
+   }
+  }catch(_e){/* Pins unavailable until migration 013 is applied. */}
+ }
  function bubble(m){const div=document.createElement("div");div.className="bubble "+(Number(m.sender_id)===state.user?"out":"in");div.textContent=m.deleted_for_everyone_at?"This message was deleted":m.body;div.dataset.messageId=String(m.id);if(!m.deleted_for_everyone_at&&m.reply_to_message_id){const quote=document.createElement("small");quote.style.cssText="display:block;opacity:.7;border-left:2px solid currentColor;padding-left:6px";quote.textContent="↪ Reply to #"+m.reply_to_message_id;div.prepend(quote)}if(!m.deleted_for_everyone_at){const actionButtons=[];const replyButton=document.createElement("button");replyButton.type="button";replyButton.textContent="↩";replyButton.title="Reply to message";replyButton.setAttribute("aria-label","Reply to message");replyButton.style.cssText="margin-left:8px;cursor:pointer";replyButton.addEventListener("click",()=>{state.replyTo={id:Number(m.id),body:m.body};renderReplyBar();input.focus()});div.append(replyButton);actionButtons.push(replyButton);const react=document.createElement("button");react.type="button";react.textContent="☺";react.title="React to message";react.setAttribute("aria-label","React to message");react.addEventListener("click",()=>openReactionPicker(div,Number(m.id),react));div.append(react);actionButtons.push(react);
  if(Number(m.sender_id)===state.user){
   const edit=document.createElement("button");edit.type="button";edit.textContent="✎";edit.title="Edit message (15 minutes)";edit.setAttribute("aria-label","Edit message");edit.addEventListener("click",async()=>{
@@ -77,6 +93,16 @@
   });div.append(edit);actionButtons.push(edit);
  }
  const star=document.createElement("button");star.type="button";star.textContent=Number(m.is_starred)?"★":"☆";star.title="Toggle star";star.setAttribute("aria-label","Toggle star");star.addEventListener("click",async()=>{const next=!Number(m.is_starred);star.disabled=true;try{await request("message-actions.php",{method:"POST",body:JSON.stringify({action:next?"star":"unstar",message_id:Number(m.id),csrf_token:state.csrf})});m.is_starred=next?1:0;star.textContent=next?"★":"☆";status(next?"Message starred":"Message unstarred")}catch(e){status(e.message)}finally{star.disabled=false}});div.append(star);actionButtons.push(star);
+ const pin=document.createElement("button");pin.type="button";pin.textContent="📌";pin.title="Pin or unpin message";pin.setAttribute("aria-label","Pin or unpin message");
+ pin.addEventListener("click",async()=>{
+  const conversationId=state.selected;
+  try{
+   const data=await request("pinned-messages.php?conversation_id="+encodeURIComponent(conversationId));
+   const isPinned=data.pins.some(p=>Number(p.message_id)===Number(m.id));
+   await request("pinned-messages.php",{method:"POST",body:JSON.stringify({action:isPinned?"unpin":"pin",message_id:Number(m.id),csrf_token:state.csrf})});
+   status(isPinned?"Message unpinned":"Message pinned");await refreshPinnedMessages(conversationId);
+  }catch(e){status("Pin failed: "+e.message)}
+ });div.append(pin);actionButtons.push(pin);
  const permalink=document.createElement("button");permalink.type="button";permalink.textContent="🔗";permalink.title="Copy link to message";permalink.setAttribute("aria-label","Copy message link");permalink.addEventListener("click",async()=>{const url=new URL(location.href);url.searchParams.set("conversation_id",String(state.selected));url.searchParams.set("message_id",String(m.id));try{await navigator.clipboard.writeText(url.toString());status("Message link copied")}catch(_){status("Clipboard unavailable")}});div.append(permalink);actionButtons.push(permalink);
  const forward=document.createElement("button");forward.type="button";forward.textContent="➦";forward.title="Forward message";forward.setAttribute("aria-label","Forward message");forward.addEventListener("click",async()=>{
   const choices=state.conversations.filter(c=>c.id!==state.selected);
@@ -118,7 +144,7 @@
     const signature=JSON.stringify([fresh.body,fresh.edited_at,fresh.deleted_for_everyone_at,Number(fresh.is_starred)]);
     if(old!==signature){const replacement=bubble(fresh);replacement.dataset.syncSignature=signature;node.replaceWith(replacement)}
    }
-   hydrateVoiceBubbles(conversationId);hydrateVideoBubbles(conversationId);refreshReactions(conversationId);
+   hydrateVoiceBubbles(conversationId);hydrateVideoBubbles(conversationId);refreshReactions(conversationId);refreshPinnedMessages(conversationId);
   }catch(_error){/* Polling fallback: retain rendered messages if sync unavailable. */}
  }
  async function loadMessages(mode="new"){
@@ -136,7 +162,7 @@
    else {messages.append(fragment);if(mode==="initial"){state.hasOlder=d.has_more;messages.scrollTop=messages.scrollHeight}else if(atBottom&&inserted)messages.scrollTop=messages.scrollHeight}
    if(mode==="initial"&&!d.messages.length){const p=document.createElement("p");p.className="empty-chat";p.textContent="No messages yet. Send the first message.";messages.append(p)}
    if(inserted){const empty=messages.querySelector(".empty-chat");if(empty)empty.remove()}
-   if(d.messages.length&&document.visibilityState==="visible"){const last=Number(d.messages[d.messages.length-1].id);acknowledgeDelivery(id,last);if(mode!=="older"&&app.classList.contains("chat-open"))markRead(id,last)}if(mode==="initial"||inserted){refreshReceipts();hydrateVoiceBubbles(id);hydrateVideoBubbles(id);refreshReactions(id)}
+   if(d.messages.length&&document.visibilityState==="visible"){const last=Number(d.messages[d.messages.length-1].id);acknowledgeDelivery(id,last);if(mode!=="older"&&app.classList.contains("chat-open"))markRead(id,last)}if(mode==="initial"||inserted){refreshReceipts();hydrateVoiceBubbles(id);hydrateVideoBubbles(id);refreshReactions(id);refreshPinnedMessages(id)}
   }catch(e){status(e.message)}finally{state.loading=false}
  }
  messages.addEventListener("scroll",()=>{if(messages.scrollTop<60&&state.hasOlder&&!state.loading)loadMessages("older")});
@@ -200,7 +226,7 @@
     ws.addEventListener("message",async e=>{
      let event;try{event=JSON.parse(e.data)}catch(_){return}
      if(event.type!=="conversations_changed"||!Array.isArray(event.conversation_ids))return;
-     try{await loadConversations();if(state.selected&&event.conversation_ids.includes(state.selected)){await loadMessages("new");await syncVisibleMessages();await refreshReactions(state.selected);await refreshReceipts()}}catch(_){}
+     try{await loadConversations();if(state.selected&&event.conversation_ids.includes(state.selected)){await loadMessages("new");await syncVisibleMessages();await refreshReactions(state.selected);await refreshPinnedMessages(state.selected);await refreshReceipts()}}catch(_){}
     });
     ws.addEventListener("close",()=>{if(socket===ws)socket=null;schedule()});
     ws.addEventListener("error",()=>ws.close());
