@@ -5,7 +5,7 @@
  function status(msg){toast.textContent=msg;toast.classList.add("show");clearTimeout(status.t);status.t=setTimeout(()=>toast.classList.remove("show"),4500)}
  async function request(path,options={}){const r=await fetch(base+path,{credentials:"same-origin",headers:{"Accept":"application/json",...(options.body?{"Content-Type":"application/json"}:{})},...options});let d;try{d=await r.json()}catch(_){throw Error("API returned invalid JSON. Check PHP server.")}if(!r.ok||!d.ok)throw Error(d.message||"Request failed");return d}
  function initials(name){return name.trim().split(/\s+/).slice(0,2).map(s=>s[0]||"").join("").toUpperCase()}
- function setConversation(c){if(state.selected&&state.selected!==c.id)sendTyping(false,state.selected);state.selected=c.id;state.loading=false;state.replyTo=null;renderReplyBar();$("head-name").textContent=c.title;$("detail-name").textContent=c.title;$("head-avatar").textContent=initials(c.title);$("detail-avatar").textContent=initials(c.title);app.classList.add("chat-open");state.oldest=null;state.newest=null;state.hasOlder=false;state.rendered=new Set();state.statusMembers=[];state.lastDeliveredAck=0;messages.replaceChildren();const searchPanel=$("message-search-results");if(searchPanel)searchPanel.remove();drawList();loadMessages("initial")}
+ function setConversation(c){if(state.selected&&state.selected!==c.id)sendTyping(false,state.selected);state.selected=c.id;const oldFiles=document.getElementById("shared-files-panel");if(oldFiles)oldFiles.remove();state.loading=false;state.replyTo=null;renderReplyBar();$("head-name").textContent=c.title;$("detail-name").textContent=c.title;$("head-avatar").textContent=initials(c.title);$("detail-avatar").textContent=initials(c.title);app.classList.add("chat-open");state.oldest=null;state.newest=null;state.hasOlder=false;state.rendered=new Set();state.statusMembers=[];state.lastDeliveredAck=0;messages.replaceChildren();const searchPanel=$("message-search-results");if(searchPanel)searchPanel.remove();drawList();loadMessages("initial")}
  function drawList(){list.replaceChildren();const q=$("search").value.toLowerCase();const arr=state.conversations.filter(c=>(c.title+" "+(c.last_message||"")).toLowerCase().includes(q)&&(state.filter==="all"||state.filter==="groups"&&c.type==="group"||state.filter==="unread"&&Number(c.unread_count)>0));if(!arr.length){const p=document.createElement("p");p.textContent="No conversations found. Start a new chat from New Chat.";list.append(p)}
  for(const c of arr){const b=document.createElement("button");b.className="chat"+(c.id===state.selected?" active":"");b.setAttribute("aria-pressed",String(c.id===state.selected));const a=document.createElement("div");a.className="avatar";a.textContent=initials(c.title);const copy=document.createElement("div");copy.className="chat-copy";const title=document.createElement("strong");title.textContent=c.title;const prev=document.createElement("small");prev.textContent=c.last_message||"No messages yet";copy.append(title,prev);const side=document.createElement("div");side.className="chat-side";const time=document.createElement("time");time.textContent=c.last_message_at?c.last_message_at.slice(0,16):"";side.append(time);if(Number(c.unread_count)>0){const badge=document.createElement("span");badge.className="count";badge.textContent=String(Math.min(99,Number(c.unread_count)))+(Number(c.unread_count)>99?"+":"");side.append(badge)}b.append(a,copy,side);b.addEventListener("click",()=>setConversation(c));list.append(b)}}
  async function loadConversations(){const d=await request("conversations.php");state.conversations=d.conversations.map(c=>({...c,id:Number(c.id),title:c.title||"Conversation"}));drawList();if(state.selected&&!state.conversations.some(c=>c.id===state.selected)){state.selected=null;messages.replaceChildren()}}
@@ -189,9 +189,53 @@
    if(node){node.scrollIntoView({block:"center"});node.style.outline="2px solid #1685f8";setTimeout(()=>{if(node.isConnected)node.style.outline=""},2500)}
   }catch(e){status(e.message)}
  }
+
+ async function showSharedFiles(){
+  if(!state.selected){status("Select a conversation first");return}
+  const conversationId=state.selected;
+  let panel=document.getElementById("shared-files-panel");
+  if(panel){panel.remove();return}
+  try{
+   const data=await request("list-attachments.php?conversation_id="+encodeURIComponent(conversationId));
+   if(state.selected!==conversationId)return;
+   panel=document.createElement("section");panel.id="shared-files-panel";
+   panel.style.cssText="padding:12px;background:#eef5ff;max-height:240px;overflow-y:auto";
+   const heading=document.createElement("strong");heading.textContent="Shared files";
+   const close=document.createElement("button");close.type="button";close.textContent="Close";close.addEventListener("click",()=>panel.remove());
+   panel.append(heading,close);
+   if(!data.attachments.length){const empty=document.createElement("p");empty.textContent="No files shared yet";panel.append(empty)}
+   for(const item of data.attachments){
+    const row=document.createElement("p"),link=document.createElement("a");
+    link.textContent=item.original_name+" ("+Math.ceil(Number(item.byte_size)/1024)+" KB)";
+    link.href=base+"download-attachment.php?attachment_id="+encodeURIComponent(item.attachment_id);
+    row.append(link);panel.append(row);
+   }
+   messages.parentNode.insertBefore(panel,messages);
+  }catch(e){status("Unable to load files: "+e.message)}
+ }
+ function chooseAttachment(){
+  if(!state.selected){status("Select a conversation first");return}
+  const picker=document.createElement("input");picker.type="file";
+  picker.accept="image/jpeg,image/png,image/webp,application/pdf,text/plain";
+  picker.addEventListener("change",async()=>{
+   const file=picker.files&&picker.files[0];if(!file)return;
+   if(file.size<1||file.size>10485760){status("File must be between 1 byte and 10 MB");return}
+   const conversationId=state.selected;
+   const data=new FormData();data.append("conversation_id",String(conversationId));data.append("csrf_token",state.csrf);data.append("file",file);
+   const button=$("attach");button.disabled=true;
+   try{
+    const response=await fetch(base+"upload-attachment.php",{method:"POST",credentials:"same-origin",body:data,headers:{"Accept":"application/json"}});
+    const result=await response.json();if(!response.ok||!result.ok)throw Error(result.message||"Upload failed");
+    status("File uploaded: "+file.name);
+    if(state.selected===conversationId)await loadMessages("new");
+    await loadConversations();
+   }catch(e){status("Upload failed: "+e.message)}
+   finally{button.disabled=false}
+  });picker.click();
+ }
  function wire(){form.addEventListener("submit",send);$("search").addEventListener("input",drawList);document.querySelectorAll(".filter").forEach(b=>b.addEventListener("click",()=>{state.filter=b.dataset.filter;document.querySelectorAll(".filter").forEach(x=>{x.classList.toggle("selected",x===b);x.setAttribute("aria-pressed",String(x===b))});if(state.filter==="favorites")status("Favorites filter is not yet implemented");drawList()}));
- $("back").addEventListener("click",()=>app.classList.remove("chat-open"));$("compose").addEventListener("click",()=>location.href="../new-chat/index.html");$("floating-compose").addEventListener("click",()=>location.href="../new-chat/index.html");$("ai").addEventListener("click",()=>location.href="../ai-assistant/index.html");$("mobile-search").addEventListener("click",()=>$("search").focus());$("details-toggle").addEventListener("click",()=>$("details").classList.toggle("hidden"));$("close-details").addEventListener("click",()=>$("details").classList.add("hidden"));$("emoji").addEventListener("click",()=>{input.value+="😊";input.focus()});$("attach").addEventListener("click",()=>status("Attachments are not supported yet"));$("locked").addEventListener("click",()=>status("Chat lock not implemented"));$("clear-chat").addEventListener("click",()=>status("Server-side deletion not implemented"));$("chat-search").addEventListener("click",searchInChat);for(const id of ["audio-call","video-call","camera"])$(id).addEventListener("click",()=>status("Calls and camera are not implemented"));document.querySelectorAll("[data-later],[data-attachment]").forEach(b=>b.addEventListener("click",()=>status("This feature is not implemented")));document.addEventListener("keydown",e=>{if(e.key==="Escape")app.classList.remove("chat-open")});}
- wire();const disclaimer=document.querySelector(".disclaimer");if(disclaimer)disclaimer.textContent="Server-backed text messages only. No real-time push, E2E encryption, calling or attachments.";
+ $("back").addEventListener("click",()=>app.classList.remove("chat-open"));$("compose").addEventListener("click",()=>location.href="../new-chat/index.html");$("floating-compose").addEventListener("click",()=>location.href="../new-chat/index.html");$("ai").addEventListener("click",()=>location.href="../ai-assistant/index.html");$("mobile-search").addEventListener("click",()=>$("search").focus());$("details-toggle").addEventListener("click",()=>$("details").classList.toggle("hidden"));$("close-details").addEventListener("click",()=>$("details").classList.add("hidden"));$("emoji").addEventListener("click",()=>{input.value+="😊";input.focus()});$("attach").addEventListener("click",chooseAttachment);$("locked").addEventListener("click",()=>status("Chat lock not implemented"));$("clear-chat").addEventListener("click",()=>status("Server-side deletion not implemented"));$("chat-search").addEventListener("click",searchInChat);const mediaLink=document.querySelector(".detail-row[href=\"../media/index.html\"]");if(mediaLink)mediaLink.addEventListener("click",e=>{e.preventDefault();showSharedFiles()});for(const id of ["audio-call","video-call","camera"])$(id).addEventListener("click",()=>status("Calls and camera are not implemented"));document.querySelectorAll("[data-later],[data-attachment]").forEach(b=>b.addEventListener("click",()=>status("This feature is not implemented")));document.addEventListener("keydown",e=>{if(e.key==="Escape")app.classList.remove("chat-open")});}
+ wire();const disclaimer=document.querySelector(".disclaimer");if(disclaimer)disclaimer.textContent="Server-backed text and limited file sharing. No E2E encryption, calling, voice notes or video upload.";
  try{const me=await request("auth.php?action=me");state.user=Number(me.user.id);const csrf=await request("auth.php?action=csrf");state.csrf=csrf.csrf_token;await loadConversations();await updateActivity();const requested=Number(new URLSearchParams(location.search).get("conversation_id"));if(requested){const c=state.conversations.find(c=>c.id===requested);if(c){setConversation(c);const messageId=Number(new URLSearchParams(location.search).get("message_id"));if(Number.isSafeInteger(messageId)&&messageId>0){const wait=async()=>{while(state.loading)await new Promise(resolve=>setTimeout(resolve,100));if(state.selected===requested)await jumpToMessage(requested,messageId)};wait()}}}startRealtime();state.poll=setInterval(async()=>{if(document.hidden||state.syncing)return;state.syncing=true;try{await loadConversations();if(state.selected){await loadMessages("new");await syncVisibleMessages();await refreshReceipts()}await updateActivity()}catch(e){status(e.message)}finally{state.syncing=false}},5000)}
  catch(e){list.replaceChildren();const p=document.createElement("p");p.textContent="Sign in to access server conversations. "+e.message;list.append(p);form.querySelector('[type="submit"]').disabled=true;status("Please sign in first");const a=document.createElement("a");a.href="../signin/index.html";a.textContent="Sign in";list.append(a)}
 })();
