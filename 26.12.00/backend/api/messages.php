@@ -13,11 +13,11 @@ try{
   $after=$afterRaw===null?null:filter_var($afterRaw,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);
   if($before===false||$after===false)api_reply(422,['ok'=>false,'message'=>'Invalid message cursor']);
   if($after!==null){
-   $s=$db->prepare('SELECT id,sender_id,body,created_at FROM messages WHERE conversation_id=? AND id>? ORDER BY id ASC LIMIT 51');
+   $s=$db->prepare('SELECT id,sender_id,body,created_at,reply_to_message_id FROM messages WHERE conversation_id=? AND id>? ORDER BY id ASC LIMIT 51');
    $s->execute([$id,$after]);$rows=$s->fetchAll();$more=count($rows)>50;$rows=array_slice($rows,0,50);
    api_reply(200,['ok'=>true,'messages'=>$rows,'has_more'=>$more,'direction'=>'after']);
   }
-  $s=$db->prepare('SELECT id,sender_id,body,created_at FROM messages WHERE conversation_id=? AND id<? ORDER BY id DESC LIMIT 51');
+  $s=$db->prepare('SELECT id,sender_id,body,created_at,reply_to_message_id FROM messages WHERE conversation_id=? AND id<? ORDER BY id DESC LIMIT 51');
   $s->execute([$id,$before?:PHP_INT_MAX]);$rows=$s->fetchAll();$more=count($rows)>50;$rows=array_reverse(array_slice($rows,0,50));
   api_reply(200,['ok'=>true,'messages'=>$rows,'has_more'=>$more,'direction'=>'before']);
  }
@@ -26,15 +26,23 @@ try{
  $key=$d['client_message_id']??null;
  if(!is_string($key)||!preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/D',$key))api_reply(422,['ok'=>false,'message'=>'Valid UUIDv4 client_message_id required']);
  $body=trim($body);
+ $reply=null;
+ if(array_key_exists('reply_to_message_id',$d)&&$d['reply_to_message_id']!==null){
+  $reply=filter_var($d['reply_to_message_id'],FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);
+  if(!$reply)api_reply(422,['ok'=>false,'message'=>'Invalid reply target']);
+  $check=$db->prepare('SELECT 1 FROM messages WHERE id=? AND conversation_id=?');$check->execute([$reply,$id]);
+  if(!$check->fetchColumn())api_reply(422,['ok'=>false,'message'=>'Reply target must be in the same conversation']);
+ }
  try{
-  $s=$db->prepare('INSERT INTO messages(conversation_id,sender_id,body,client_message_id) VALUES(?,?,?,?)');
-  $s->execute([$id,$user,$body,$key]);api_reply(201,['ok'=>true,'message_id'=>(int)$db->lastInsertId(),'duplicate'=>false]);
+  $s=$db->prepare('INSERT INTO messages(conversation_id,sender_id,body,client_message_id,reply_to_message_id) VALUES(?,?,?,?,?)');
+  $s->execute([$id,$user,$body,$key,$reply]);api_reply(201,['ok'=>true,'message_id'=>(int)$db->lastInsertId(),'duplicate'=>false]);
  }catch(PDOException $e){
   if(($e->errorInfo[1]??null)!==1062)throw $e;
-  $s=$db->prepare('SELECT id,body FROM messages WHERE conversation_id=? AND sender_id=? AND client_message_id=? LIMIT 1');
+  $s=$db->prepare('SELECT id,body,reply_to_message_id FROM messages WHERE conversation_id=? AND sender_id=? AND client_message_id=? LIMIT 1');
   $s->execute([$id,$user,$key]);$existing=$s->fetch();
   if(!$existing)throw $e;
   if(!hash_equals(hash('sha256',$existing['body']),hash('sha256',$body)))api_reply(409,['ok'=>false,'message'=>'Idempotency key reused with different content']);
+  if(($existing['reply_to_message_id']===null?null:(int)$existing['reply_to_message_id'])!==$reply)api_reply(409,['ok'=>false,'message'=>'Idempotency key reused with different reply target']);
   api_reply(200,['ok'=>true,'message_id'=>(int)$existing['id'],'duplicate'=>true]);
  }
 }catch(Throwable $e){api_error($e);}
