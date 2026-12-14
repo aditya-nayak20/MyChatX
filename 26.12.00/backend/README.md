@@ -17,7 +17,7 @@
 - `POST backend/api/auth.php?action=logout` → clear session.
 - `GET backend/api/conversations.php` → current user's conversations.
 - `POST backend/api/conversations.php` → create direct/group conversation; body: `{"type":"direct","member_ids":[2],"csrf_token":"..."}`. Group requires at least three distinct members including creator.
-- `GET backend/api/messages.php?conversation_id=1&before_id=100` → up to 50 messages, newest page first internally, returned in ascending order.
+- `GET backend/api/messages.php?conversation_id=1&before_id=100` → up to 50 messages in ascending order, with `has_more`. Use `before_id` for older messages or `after_id` for newer messages (never both).
 - `POST backend/api/messages.php?conversation_id=1` → send text; body `{"body":"Hello","csrf_token":"..."}`.
 
 Mutations require JSON, same-origin and CSRF token (in JSON or `X-CSRF-Token` header). Sessions use HttpOnly and SameSite Strict cookies. HTTPS is required except local loopback. Queries use prepared PDO statements. Message APIs check conversation membership.
@@ -30,3 +30,6 @@ Mutations require JSON, same-origin and CSRF token (in JSON or `X-CSRF-Token` he
 - Messages are plain text in the database, **not end-to-end encrypted**. No real-time push/WebSockets, delivery receipts, media uploads or attachments.
 - Groups, channels, communities, calls, AI, notifications, linked devices and passkeys need separate backend modules and tests.
 - Apply migrations only after backing up your database; review SQL and permissions for your environment.
+
+## Phase 3: Incremental message synchronization
+The Chats UI polls every five seconds while the tab is visible, uses `after_id` to fetch new messages, and loads older messages with `before_id` on upward scroll. This is **HTTP polling**, not WebSockets or instant delivery. The frontend and backend have not been run together in a browser/MySQL environment yet. Load tests, reconnect handling, unread state, delivery/read receipts, duplicate direct-chat prevention and production session/rate limiting remain outstanding.
