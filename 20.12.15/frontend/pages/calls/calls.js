@@ -32,10 +32,10 @@ row.append(avatar,info,time,actions);list.append(row);
 }}
 document.querySelectorAll(".filter").forEach(b=>b.addEventListener("click",()=>{filter=b.dataset.filter;document.querySelectorAll(".filter").forEach(x=>{const active=x===b;x.classList.toggle("selected",active);x.setAttribute("aria-pressed",String(active))});render()}));
 $("search").addEventListener("input",render);
-for(const id of ["new-call","quick-call"])$(id).addEventListener("click",()=>{openDialog(calls[0])});
+for(const id of ["new-call","quick-call"])$(id).addEventListener("click",()=>{window.location.href="../contacts/index.html"});
 const quick=$("quick-contacts");
 for(const c of calls.slice(0,3)){const b=document.createElement("button");b.className="quick-contact";const avatar=document.createElement("span");avatar.className="avatar";avatar.textContent=c.initials;const name=document.createElement("span");name.textContent=c.name;const phone=document.createElement("span");phone.className="phone";phone.textContent="☎";b.append(avatar,name,phone);b.addEventListener("click",()=>openDialog(c));quick.append(b)}
 for(const [id,type] of [["audio-choice","Audio"],["video-choice","Video"]])$(id).addEventListener("click",()=>{$("dialog-note").textContent=type+" calling is not implemented. No call was placed."});
-document.querySelectorAll("[data-coming]").forEach(a=>a.addEventListener("click",e=>{e.preventDefault();toast(a.dataset.coming+" page is coming soon.")}));
+
 render();
 })();
