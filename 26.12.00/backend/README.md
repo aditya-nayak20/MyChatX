@@ -132,3 +132,9 @@ The Chats UI polls every five seconds while the tab is visible, uses `after_id` 
 - `GET backend/api/download-attachment.php?attachment_id=N`: authenticated download only for conversation members, excluding personally hidden and globally deleted messages.
 - **Important deployment requirement:** `backend/private_uploads` must be outside the publicly served document root or explicitly denied by the web server. The supplied `.htaccess` protects Apache configurations that honor it, **not Nginx or misconfigured Apache**. Verify direct file URLs are inaccessible before use.
 - **Not yet implemented:** chat UI file picker/list display, inline image previews, voice/video files, antivirus/content scanning, quota/retention cleanup, E2E encryption, and live PHP/MySQL/browser testing. Do not deploy publicly until those security and runtime checks are complete.
+
+## Phase 23: Chat attachment UI (initial)
+- The chat attachment (+) button now opens a file picker for JPEG/PNG/WebP/PDF/TXT files up to 10 MiB, submits multipart form data to the Phase 22 upload endpoint, and refreshes messages/conversations.
+- In an open chat, the **Media, links & docs** details link now opens a conversation-scoped list of shared files with authenticated download links.
+- The chat still displays attachment messages as a text placeholder. No inline thumbnails, voice/video upload, progress bar, resumable uploads, antivirus scan, or automatic cleanup.
+- **Deployment:** apply migration 011, configure PHP upload_max_filesize and post_max_size to allow 10 MiB, and ensure private_uploads is inaccessible by direct HTTP requests. Do not treat this feature as production-tested: no PHP/MySQL/browser integration tests were run.
