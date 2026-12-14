@@ -4,12 +4,12 @@
 
 ## Setup
 1. Create database `mychatx` in MySQL.
-2. Run `database/migrations/001_auth_users.sql` then `database/migrations/002_messaging.sql`.
+2. Run `database/migrations/001_auth_users.sql` then `database/migrations/002_messaging.sql`, then `database/migrations/003_email_verification.sql`.
 3. Configure environment variables `MYCHATX_DB_HOST`, `MYCHATX_DB_PORT`, `MYCHATX_DB_NAME`, `MYCHATX_DB_USER`, `MYCHATX_DB_PASSWORD` in Apache/PHP; do not commit credentials.
 4. Serve the repository from Apache on localhost or HTTPS. Never use `file://`.
-5. For testing sign-in, an **active and verified** user must exist. Registration currently creates **pending** accounts. No email OTP is issued; do not activate real users without a verified flow.
+5. Set `MYCHATX_MAIL_FROM` to a valid sender address and `MYCHATX_OTP_PEPPER` to a securely generated random secret (at least 32 characters). Configure a working mail transport for PHP `mail()` (Windows XAMPP does not normally send mail without SMTP configuration). Keep the pepper secret and stable; rotating it invalidates outstanding codes.\n6. Registration creates **pending** accounts and attempts email delivery. Verify before login. No automatic sign-in occurs.
 
-## Endpoints
+## Endpoints\n- `POST backend/api/verify-email.php` → verify email with JSON `{\"email\":\"user@example.com\",\"code\":\"123456\",\"csrf_token\":\"...\"}`; code is never returned by API.\n- `POST backend/api/resend-verification.php` → request new code with JSON `{\"email\":\"user@example.com\",\"csrf_token\":\"...\"}`. Requires CSRF from `auth.php?action=csrf`.
 - `GET backend/api/register.php` → registration CSRF; `POST` → pending user registration (separate `mychatx_reg` session).
 - `GET backend/api/auth.php?action=csrf` → CSRF token for auth and messaging mutations.
 - `POST backend/api/auth.php?action=login` → session login; active accounts only.
@@ -24,7 +24,7 @@ Mutations require JSON, same-origin and CSRF token (in JSON or `X-CSRF-Token` he
 
 ## Critical limitations / next work
 - **No production launch**: endpoints have not yet been exercised against a running MySQL instance or tested in browsers.
-- Signup remains pending; OTP verification, password reset, email sending, login UI wiring, global IP rate limiting and brute-force protection remain to be implemented.
+- OTP verification and PHP mail transport hooks are implemented but **not tested**; SMTP/mail delivery must be configured. Password reset, login/OTP UI wiring, global IP rate limiting and brute-force protection remain to be implemented.
 - Sessions are PHP-native; add session storage hardening, rotation policy, audit logging, logout-all and session revocation before production.
 - Conversation creation currently allows duplicate direct conversations; add a canonical direct pair constraint and transactional uniqueness strategy.
 - Messages are plain text in the database, **not end-to-end encrypted**. No real-time push/WebSockets, delivery receipts, media uploads or attachments.
