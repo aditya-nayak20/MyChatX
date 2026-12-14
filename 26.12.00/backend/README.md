@@ -4,7 +4,7 @@
 
 ## Setup
 1. Create database `mychatx` in MySQL.
-2. Run `database/migrations/001_auth_users.sql` then `database/migrations/002_messaging.sql`, then `database/migrations/003_email_verification.sql`, then `database/migrations/004_presence_typing.sql`, then `database/migrations/005_read_receipts.sql`, then `database/migrations/006_delivery_receipts.sql`, then `database/migrations/007_message_idempotency.sql`.
+2. Run `database/migrations/001_auth_users.sql` then `database/migrations/002_messaging.sql`, then `database/migrations/003_email_verification.sql`, then `database/migrations/004_presence_typing.sql`, then `database/migrations/005_read_receipts.sql`, then `database/migrations/006_delivery_receipts.sql`, then `database/migrations/007_message_idempotency.sql`, then `database/migrations/008_message_replies.sql`.
 3. Configure environment variables `MYCHATX_DB_HOST`, `MYCHATX_DB_PORT`, `MYCHATX_DB_NAME`, `MYCHATX_DB_USER`, `MYCHATX_DB_PASSWORD` in Apache/PHP; do not commit credentials.
 4. Serve the repository from Apache on localhost or HTTPS. Never use `file://`.
 5. Set `MYCHATX_MAIL_FROM` to a valid sender address and `MYCHATX_OTP_PEPPER` to a securely generated random secret (at least 32 characters). Configure a working mail transport for PHP `mail()` (Windows XAMPP does not normally send mail without SMTP configuration). Keep the pepper secret and stable; rotating it invalidates outstanding codes.\n6. Registration creates **pending** accounts and attempts email delivery. Verify before login. No automatic sign-in occurs.
@@ -69,3 +69,9 @@ The Chats UI polls every five seconds while the tab is visible, uses `after_id` 
 - `GET backend/api/search-messages.php?conversation_id=N&q=text` returns up to 50 newest matching text messages, after verifying the authenticated user is an active member of the conversation. Queries are literal SQL LIKE searches, not full-text indexed search; large histories may require a dedicated search index.
 - Chats search button opens a prompt and renders a dismissible results panel. Clicking a result scrolls/highlights it only when the message is already loaded in the DOM. Otherwise the UI advises scrolling into older history; direct jump-to-message is not implemented yet.
 - Search text and message bodies are sent to the PHP server and stored as existing plaintext message content; there is no E2EE. PHP/MySQL/browser integration tests have not been performed.
+
+## Phase 11: Message replies
+- Run `database/migrations/008_message_replies.sql` once after migration 007, with a database backup. Adds nullable `messages.reply_to_message_id` and a foreign key to messages.
+- POST messages accepts optional `reply_to_message_id`; backend checks the target exists **in the same conversation**. The idempotency key cannot be reused with a different reply target.
+- GET messages now includes `reply_to_message_id`. Chat UI offers a reply action, composer preview and cancel. Display currently shows the referenced message ID, not a fetched original-message excerpt. Edit, forward, delete, and star are not implemented.
+- No PHP/MySQL/browser integration test has been run. Apply migration before using updated APIs.
