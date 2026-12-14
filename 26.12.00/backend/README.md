@@ -94,3 +94,8 @@ The Chats UI polls every five seconds while the tab is visible, uses `after_id` 
 - Chats UI provides a basic prompt listing other conversations and accepts a destination conversation ID. This is not a polished conversation picker and a failed request is not automatically retried.
 - Fixed a PHP single-quoted SQL literal in `conversations.php` that prevented PHP parsing. Conversation previews and unread counts now exclude personally hidden messages and use tombstone text for globally deleted messages. This does not guarantee live synchronization of edits/deletions in already-open browser sessions.
 - No migrations are required for this phase beyond 001–010. PHP lint, live database and browser tests have not been run.
+
+## Phase 15: Starred Messages page integration
+- `frontend/pages/starred-messages/index.html` now uses `starred-messages-live.js` rather than local demo messages. Authenticated GET `starred-messages.php` loads at most 100 saved text messages; search filters those 100 client-side. Unstar uses CSRF-protected `message-actions.php`; Copy uses browser Clipboard API.
+- Starred API now excludes per-user hidden and globally deleted messages. It does not implement pagination beyond 100, media stars, message deep links, or instant synchronization with other open browser tabs. Chat page star buttons do not yet load existing starred state.
+- No new migration. Requires previous migrations through 010. PHP/MySQL/browser integration tests have not been run.
