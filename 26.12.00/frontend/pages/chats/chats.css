@@ -34,3 +34,17 @@ body{background:#f6f8ff}.app{height:100dvh;min-height:0;display:block}.rail{disp
 .app.chat-open .floating-compose,.app.chat-open~.mobile-bottom{display:none}.app.chat-open .conversation{display:flex;position:fixed;inset:0;z-index:8}.conversation-head{min-height:70px;padding:8px 10px}.conversation-head>button{min-width:36px;font-size:21px}.messages{padding:14px;gap:12px}.bubble{max-width:88%;font-size:13px}.composer{padding:10px 8px;gap:5px}.composer button{height:42px;width:42px}.composer .emoji-btn{display:none}.composer input{padding:11px;min-width:0}.attachment-menu{overflow-x:auto}.attachment-menu button{flex:0 0 65px}.details{display:none}
 }
 @media(max-width:370px){.mobile-brand strong{font-size:19px}.mobile-tools{gap:3px}.mobile-tools button,.mobile-tools a{width:33px;height:33px}.chat-side time{font-size:9px}.conversation-head{gap:4px}}
+
+/* Phase 36: scoped chat appearance; does not alter other chats. */
+.messages .bubble.out{background:linear-gradient(120deg,var(--chat-bubble-start,#118aff),var(--chat-bubble-end,#174be9))}
+.messages[data-wallpaper="plain"]{background:#edf3ff;background-image:none}
+.messages[data-wallpaper="grid"]{background-color:#edf3ff;background-image:linear-gradient(#b5c5e54d 1px,transparent 1px),linear-gradient(90deg,#b5c5e54d 1px,transparent 1px);background-size:25px 25px}
+.messages[data-wallpaper="warm"]{background-color:#fff3e5;background-image:radial-gradient(#d4bca84d 1px,transparent 1px);background-size:20px 20px}
+.chat-appearance-dialog{border:1px solid #d8e3f3;border-radius:18px;padding:22px;max-width:min(92vw,400px);width:100%;box-shadow:0 18px 70px #17234b44;color:#16234e}
+.chat-appearance-dialog::backdrop{background:#0b174a80}
+.chat-appearance-dialog h2{margin:0 0 16px;font-size:19px}
+.chat-appearance-dialog label{display:grid;gap:6px;margin:12px 0;font-size:14px}
+.chat-appearance-dialog select{padding:10px;border:1px solid #cbd7f2;border-radius:9px;background:#fff}
+.chat-appearance-dialog>div{display:flex;justify-content:flex-end;gap:10px;margin-top:20px}
+.chat-appearance-dialog button{padding:9px 16px;border-radius:9px;border:1px solid #bfd1ed;background:#fff}
+.chat-appearance-dialog button:last-child{background:#176bf6;color:#fff}
