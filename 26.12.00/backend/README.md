@@ -189,3 +189,9 @@ The Chats UI polls every five seconds while the tab is visible, uses `after_id` 
 - `POST backend/api/chat-archive.php` accepts JSON `conversation_id`, `action` (`archive` or `unarchive`) and `csrf_token`. Active conversation membership is required.
 - `GET backend/api/conversations.php` now returns `is_archived`. The chat list has an Archived filter and per-chat Archive/Unarchive controls. Archived chats are excluded from All, Groups and Unread filters.
 - **Limitations:** archived chats remain accessible; new incoming messages do not automatically unarchive them. The list API returns only the latest 100 conversations. Live PHP/MySQL/browser tests have not been run.
+
+## Phase 33: Chat mute preferences
+- Back up the database and apply `database/migrations/015_chat_mutes.sql` after migration 014.
+- `POST backend/api/chat-mute.php`: JSON `conversation_id`, `duration` (`8h`, `1w`, `always`, or `off`) and `csrf_token`. Active conversation membership required; expiry timestamps are stored in UTC. `NULL` expiry means muted indefinitely.
+- `GET backend/api/conversations.php` includes `is_muted` and `muted_until` for the requesting user. Chat list displays a bell control and a muted icon with duration details; the current selection uses a basic browser prompt.
+- **Important:** this phase stores mute preferences only. Notification delivery services must explicitly consult `conversation_mutes` to suppress push/desktop alerts. Chat messages, unread counts and polling remain active; no real PHP/MySQL/browser integration tests were performed.
