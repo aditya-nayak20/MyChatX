@@ -39,10 +39,10 @@ def snapshot(uid: int):
             cursor.execute("SELECT 1 FROM users WHERE id=%s AND status='active'", (uid,))
             if cursor.fetchone() is None:
                 return None
-            cursor.execute("""SELECT cm.conversation_id,COALESCE(MAX(m.id),0) AS last_id
+            cursor.execute("""SELECT cm.conversation_id,COALESCE(MAX(m.id),0) AS last_id,COALESCE(MAX(UNIX_TIMESTAMP(m.edited_at)),0) AS edited_at,COALESCE(MAX(UNIX_TIMESTAMP(m.deleted_for_everyone_at)),0) AS deleted_at
                 FROM conversation_members cm LEFT JOIN messages m ON m.conversation_id=cm.conversation_id
                 WHERE cm.user_id=%s GROUP BY cm.conversation_id ORDER BY cm.conversation_id DESC LIMIT 100""", (uid,))
-            return {int(cid): int(mid) for cid, mid in cursor.fetchall()}
+            return {int(cid): (int(mid), int(edited), int(deleted)) for cid, mid, edited, deleted in cursor.fetchall()}
     finally:
         conn.close()
 
@@ -71,7 +71,7 @@ async def websocket_events(ws: WebSocket):
             if current is None:
                 await ws.close(code=1008)
                 return
-            changed = [cid for cid, mid in current.items() if last.get(cid) != mid]
+            changed = [cid for cid, state in current.items() if last.get(cid) != state]
             removed = [cid for cid in last if cid not in current]
             if changed or removed:
                 await ws.send_json({"type":"conversations_changed","conversation_ids":changed+removed})
