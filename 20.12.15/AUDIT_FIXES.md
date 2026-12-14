@@ -76,6 +76,13 @@ This version is a copy of 20.12.14 with targeted frontend fixes. 20.12.14 remain
 - Both pages improve narrow-screen metrics, wrapping headers, and keyboard-friendly controls.
 - Real archive and star synchronization with Chats remains unimplemented; browser testing is pending.
 
+## Group Details and Channel Details follow-up fixes
+- Group Details now validates names of at least two characters before saving, labels member search for assistive technology and marks the selected group with aria-pressed.
+- Group Details disables create/add-member controls at the existing demo limits, and adds mobile navigation, keyboard focus and touch-target improvements.
+- Channel Details validates names before saving and exposes selected channel and follow toggle state with aria-pressed.
+- Channel Details disables create, new-update and add-person controls at their respective demo limits, with narrow-screen navigation and touch-target improvements.
+- Both pages clarify their browser-only demo behavior; real shared group/channel backend integration and browser testing remain pending.
+
 ## Remaining work
 - Most pages still need full visual/browser audits and should not be considered bug-free.
 - Cross-page shared layout/design tokens and global navigation need further consolidation.
