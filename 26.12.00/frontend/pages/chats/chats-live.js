@@ -1,7 +1,7 @@
 "use strict";
 (async()=>{
  const $=id=>document.getElementById(id),app=document.querySelector(".app"),list=$("chat-list"),messages=$("messages"),form=$("message-form"),input=$("message-input"),toast=$("toast");
- const base="../../../backend/api/",state={user:null,csrf:"",conversations:[],selected:null,filter:"all",busy:false,poll:null,syncing:false,loading:false,oldest:null,newest:null,hasOlder:false,rendered:new Set(),statusMembers:[],lastDeliveredAck:0,lastTypingAt:0,lastHeartbeatAt:0};
+ const base="../../../backend/api/",state={user:null,csrf:"",conversations:[],selected:null,filter:"all",busy:false,poll:null,syncing:false,loading:false,oldest:null,newest:null,hasOlder:false,rendered:new Set(),statusMembers:[],lastDeliveredAck:0,lastTypingAt:0,lastHeartbeatAt:0,pendingSend:null};
  function status(msg){toast.textContent=msg;toast.classList.add("show");clearTimeout(status.t);status.t=setTimeout(()=>toast.classList.remove("show"),4500)}
  async function request(path,options={}){const r=await fetch(base+path,{credentials:"same-origin",headers:{"Accept":"application/json",...(options.body?{"Content-Type":"application/json"}:{})},...options});let d;try{d=await r.json()}catch(_){throw Error("API returned invalid JSON. Check PHP server.")}if(!r.ok||!d.ok)throw Error(d.message||"Request failed");return d}
  function initials(name){return name.trim().split(/\s+/).slice(0,2).map(s=>s[0]||"").join("").toUpperCase()}
@@ -33,7 +33,22 @@
   }catch(e){status(e.message)}finally{state.loading=false}
  }
  messages.addEventListener("scroll",()=>{if(messages.scrollTop<60&&state.hasOlder&&!state.loading)loadMessages("older")});
- async function send(e){e.preventDefault();if(state.busy||!state.selected){status("Select a conversation first");return}const body=input.value.trim();if(!body)return;state.busy=true;form.querySelector('[type="submit"]').disabled=true;try{await request("messages.php?conversation_id="+encodeURIComponent(state.selected),{method:"POST",body:JSON.stringify({body,csrf_token:state.csrf})});input.value="";sendTyping(false);await Promise.all([loadMessages("new"),loadConversations()])}catch(e){status(e.message)}finally{state.busy=false;form.querySelector('[type="submit"]').disabled=false}}
+ async function send(e){
+  e.preventDefault();if(state.busy||!state.selected){status("Select a conversation first");return}
+  const body=input.value.trim();if(!body)return;
+  if(!window.crypto||typeof crypto.randomUUID!=="function"){status("Secure browser context required to send messages");return}
+  const conversationId=state.selected;
+  const pending=state.pendingSend&&state.pendingSend.conversationId===conversationId&&state.pendingSend.body===body
+   ?state.pendingSend:{conversationId,body,key:crypto.randomUUID()};
+  state.pendingSend=pending;state.busy=true;form.querySelector('[type="submit"]').disabled=true;
+  try{
+   await request("messages.php?conversation_id="+encodeURIComponent(conversationId),{method:"POST",body:JSON.stringify({body,client_message_id:pending.key,csrf_token:state.csrf})});
+   if(state.pendingSend===pending)state.pendingSend=null;
+   if(state.selected===conversationId&&input.value.trim()===body)input.value="";
+   sendTyping(false,conversationId);await Promise.all([loadMessages("new"),loadConversations()]);
+  }catch(e){status(e.message+" — Retry the same message to avoid duplicates")}
+  finally{state.busy=false;form.querySelector('[type="submit"]').disabled=false}
+ }
  async function markRead(id,messageId){if(!state.csrf||!id||!messageId)return;try{await request("read-receipts.php?conversation_id="+encodeURIComponent(id),{method:"POST",body:JSON.stringify({message_id:messageId,csrf_token:state.csrf})});const c=state.conversations.find(x=>x.id===id);if(c){c.unread_count=0;drawList()}}catch(_e){}}
  async function sendTyping(typing,id=state.selected){if(!id||!state.csrf)return;try{await request("typing.php?conversation_id="+encodeURIComponent(id),{method:"POST",body:JSON.stringify({typing,csrf_token:state.csrf})})}catch(_e){}}
  async function updateActivity(){

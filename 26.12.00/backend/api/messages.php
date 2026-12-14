@@ -23,5 +23,18 @@ try{
  }
  api_method('POST');$d=api_json();api_rate('messages',60,60);$body=$d['body']??null;
  if(!is_string($body)||trim($body)===''||strlen($body)>8000)api_reply(422,['ok'=>false,'message'=>'Message must be 1-8000 bytes']);
- $s=$db->prepare('INSERT INTO messages(conversation_id,sender_id,body) VALUES(?,?,?)');$s->execute([$id,$user,trim($body)]);api_reply(201,['ok'=>true,'message_id'=>(int)$db->lastInsertId()]);
+ $key=$d['client_message_id']??null;
+ if(!is_string($key)||!preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/D',$key))api_reply(422,['ok'=>false,'message'=>'Valid UUIDv4 client_message_id required']);
+ $body=trim($body);
+ try{
+  $s=$db->prepare('INSERT INTO messages(conversation_id,sender_id,body,client_message_id) VALUES(?,?,?,?)');
+  $s->execute([$id,$user,$body,$key]);api_reply(201,['ok'=>true,'message_id'=>(int)$db->lastInsertId(),'duplicate'=>false]);
+ }catch(PDOException $e){
+  if(($e->errorInfo[1]??null)!==1062)throw $e;
+  $s=$db->prepare('SELECT id,body FROM messages WHERE conversation_id=? AND sender_id=? AND client_message_id=? LIMIT 1');
+  $s->execute([$id,$user,$key]);$existing=$s->fetch();
+  if(!$existing)throw $e;
+  if(!hash_equals(hash('sha256',$existing['body']),hash('sha256',$body)))api_reply(409,['ok'=>false,'message'=>'Idempotency key reused with different content']);
+  api_reply(200,['ok'=>true,'message_id'=>(int)$existing['id'],'duplicate'=>true]);
+ }
 }catch(Throwable $e){api_error($e);}
